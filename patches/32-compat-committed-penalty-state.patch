@@ -118,10 +118,10 @@ index 7d58918..0ab4998 100644
          apply_scaling_penalties(logits, self.cumulated_repetition_penalties)
          return logits
 diff --git a/python/sglang/srt/speculative/spec_utils.py b/python/sglang/srt/speculative/spec_utils.py
-index 59b7c50..62a3ec7 100644
+index b8d2f6b..a067ef5 100644
 --- a/python/sglang/srt/speculative/spec_utils.py
 +++ b/python/sglang/srt/speculative/spec_utils.py
-@@ -1200,6 +1200,9 @@ def spec_prepare_for_decode(batch: ScheduleBatch) -> None:
+@@ -1416,6 +1416,9 @@ def spec_prepare_for_decode(batch: ScheduleBatch) -> None:
              max_speculative_num_draft_tokens(),
          )
      if batch.spec_algorithm.is_dflash_family():

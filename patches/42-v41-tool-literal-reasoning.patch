@@ -1,17 +1,22 @@
 diff --git a/python/sglang/srt/parser/reasoning_parser.py b/python/sglang/srt/parser/reasoning_parser.py
-index 5b85b30..a95b8ea 100644
+index 77ecc9c..8df0e8c 100644
 --- a/python/sglang/srt/parser/reasoning_parser.py
 +++ b/python/sglang/srt/parser/reasoning_parser.py
-@@ -1560,6 +1560,103 @@ class DeepSeekV41ReasoningDetector(DeepSeekV4Detector):
-     def __init__(self, **kwargs):
-         super().__init__(**kwargs)
-         self.tool_start_token = f"<{dsv4_dsml_token} calls>"
+@@ -1573,6 +1573,110 @@ class DeepSeekV4Detector(BaseReasoningFormatDetector):
+         )
+ 
+ 
++class DeepSeekV41ReasoningDetector(DeepSeekV4Detector):
++    def __init__(self, **kwargs):
++        super().__init__(**kwargs)
++        self.tool_start_token = f"<{DSV4_DSML_TOKEN} calls>"
++        self.tool_start_at_line_start = True
 +        self._v41_tool_starts = (
 +            self.tool_start_token,
-+            f"<{dsv4_dsml_token} invoke ",
++            f"<{DSV4_DSML_TOKEN} invoke ",
 +        )
 +        self._v41_tool_pattern = re.compile(
-+            rf"<{re.escape(dsv4_dsml_token)} (?:calls>|invoke(?=\s))"
++            rf"<{re.escape(DSV4_DSML_TOKEN)} (?:calls>|invoke(?=\s))"
 +        )
 +        self._v41_pending = ""
 +        self._v41_previous_char = ""
@@ -103,11 +108,22 @@ index 5b85b30..a95b8ea 100644
 +            normal_text=result.normal_text + tail.normal_text,
 +            reasoning_text=result.reasoning_text + tail.reasoning_text,
 +        )
- 
- 
++
++
  class _MimoDetector(Qwen3Detector):
+     """MIMO reuses Qwen3 tokens but requires explicit enable_thinking=True to enable."""
+ 
+@@ -2285,7 +2389,7 @@ class ReasoningParser:
+         "deepseek-r1": DeepSeekR1Detector,
+         "deepseek-v3": _DeepSeekV3Detector,
+         "deepseek-v4": DeepSeekV4Detector,
+-        "deepseek-v41": DeepSeekV4Detector,
++        "deepseek-v41": DeepSeekV41ReasoningDetector,
+         "dots": Qwen3Detector,
+         "glm45": Glm45Detector,
+         "ling3": Ling3Detector,
 diff --git a/test/registered/unit/compat_0731/test_compat.py b/test/registered/unit/compat_0731/test_compat.py
-index ee83b1a..ef8d99f 100644
+index ee83b1a..59e8201 100644
 --- a/test/registered/unit/compat_0731/test_compat.py
 +++ b/test/registered/unit/compat_0731/test_compat.py
 @@ -233,6 +233,78 @@ def test_incomplete_plain_suffix_not_lost(reasoning):
@@ -116,8 +132,8 @@ index ee83b1a..ef8d99f 100644
  
 +@pytest.fixture(scope="module")
 +def v41_reasoning():
-+    ns = dict(dsv4_thinking_start_token="<think>", dsv4_thinking_end_token="</think>",
-+              dsv4_dsml_token="｜DSML｜", dsv4_eos_token="<｜end▁of▁sentence｜>")
++    ns = dict(DSV4_THINK_START_TOKEN="<think>", DSV4_THINK_END_TOKEN="</think>",
++              DSV4_DSML_TOKEN="｜DSML｜", DSV4_EOS_TOKEN="<｜end▁of▁sentence｜>")
 +    return load("python/sglang/srt/parser/reasoning_parser.py", ["StreamingParseResult",
 +        "BaseReasoningFormatDetector", "DeepSeekV4Detector", "DeepSeekV41ReasoningDetector"], ns)["DeepSeekV41ReasoningDetector"]
 +
@@ -189,51 +205,11 @@ index ee83b1a..ef8d99f 100644
  @pytest.fixture(scope="module")
  def detectors():
      from partial_json_parser import loads as partial_loads
-diff --git a/test/registered/unit/function_call/test_deepseekv41_detector.py b/test/registered/unit/function_call/test_deepseekv41_detector.py
-index a7a960d..4193c6c 100644
---- a/test/registered/unit/function_call/test_deepseekv41_detector.py
-+++ b/test/registered/unit/function_call/test_deepseekv41_detector.py
-@@ -147,6 +147,35 @@ class TestDeepSeekV41RoundTrip(CustomTestCase):
-                 self.assertEqual(_assemble(calls), self.expected)
- 
- 
-+class TestDeepSeekV41LiteralThinkRoundTrip(TestDeepSeekV41RoundTrip):
-+    """Exercise the installed ReasoningParser -> FunctionCallParser pipeline."""
-+
-+    def test_literals_without_a_leading_thinking_block(self):
-+        for value in ("<think>literal</think>", "<think>", "</think>", '中文 "引号"\n<think>一</think>'):
-+            completion = self.completion[self.completion.index(f"<{DSML} calls>") :]
-+            completion = completion.replace(self.ARGUMENTS["query"], value)
-+            expected = [("lookup", {**self.ARGUMENTS, "query": value})]
-+            with self.subTest(value=value, mode="nonstream"):
-+                reason, text = ReasoningParser("deepseek-v41", force_reasoning=False).parse_non_stream(completion)
-+                self.assertFalse(reason)
-+                _, calls = FunctionCallParser(self.tools, "deepseekv41").parse_non_stream(text)
-+                self.assertEqual([(c.name, json.loads(c.parameters)) for c in calls], expected)
-+            for size in CHUNK_SIZES:
-+                with self.subTest(value=value, chunk_size=size):
-+                    reasoning = ReasoningParser("deepseek-v41", force_reasoning=False)
-+                    tools = FunctionCallParser(self.tools, "deepseekv41")
-+                    results = [reasoning.parse_stream_chunk(completion[i:i+size]) for i in range(0,len(completion),size)]
-+                    results.append(reasoning.parse_stream_end())
-+                    self.assertFalse("".join(reason or "" for reason, _ in results))
-+                    calls = []
-+                    for _, text in results:
-+                        _, delta = tools.parse_stream_chunk(text or "")
-+                        calls.extend(delta)
-+                    _, delta = tools.parse_stream_end()
-+                    calls.extend(delta)
-+                    self.assertEqual(_assemble(calls), expected)
-+
-+
- class TestDeepSeekV41ConstrainedDecoding(CustomTestCase):
-     """A forced call must open the calls block before the first invoke; the
-     per-tool legacy tag started the grammar at the invoke trigger, the model
 diff --git a/test/registered/unit/parser/test_reasoning_parser.py b/test/registered/unit/parser/test_reasoning_parser.py
-index 93f81a5..886bf5e 100644
+index bfb9ed8..eb17f0b 100644
 --- a/test/registered/unit/parser/test_reasoning_parser.py
 +++ b/test/registered/unit/parser/test_reasoning_parser.py
-@@ -1159,8 +1159,8 @@ class TestStreamingChunkSizeInvariance(CustomTestCase):
+@@ -1091,8 +1091,8 @@ class TestStreamingChunkSizeInvariance(CustomTestCase):
                      )
  
      def test_text_before_think_token_is_chunk_dependent(self):
@@ -244,7 +220,7 @@ index 93f81a5..886bf5e 100644
          text = "lead<think>r</think>tail"
          variants = {
              self._feed(Qwen3Detector(), text, chunk_size)
-@@ -1169,9 +1169,9 @@ class TestStreamingChunkSizeInvariance(CustomTestCase):
+@@ -1101,9 +1101,9 @@ class TestStreamingChunkSizeInvariance(CustomTestCase):
  
          self.assertEqual(
              variants,

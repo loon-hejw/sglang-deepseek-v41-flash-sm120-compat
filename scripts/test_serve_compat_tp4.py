@@ -53,9 +53,9 @@ class LauncherTest(unittest.TestCase):
                     '--speculative-algorithm':'DSPARK', '--speculative-dspark-block-size':'5',
                     '--speculative-dspark-sps-autotune':'auto', '--hicache-ratio':'2',
                     '--attention-backend':'dsv4', '--moe-runner-backend':'flashinfer_mxfp4',
-                    '--fp8-gemm-backend':'flashinfer_cutlass', '--sampling-defaults':'openai',
+                    '--fp8-gemm-backend':'flashinfer_cutlass', '--engram-config':'{"placement": "cpu", "replication": "none"}', '--sampling-defaults':'openai',
                     '--reasoning-parser':'deepseek-v41', '--tool-call-parser':'deepseekv41',
-                    '--served-model-name':'deepseek-v4.1-flash-1017', '--publish':'18001:8000',
+                    '--served-model-name':'deepseek-v4.1-flash-1214', '--publish':'18001:8000',
                     '--gpus':'"device=0,1,2,3"', '--restart':'no', '--api-key':self.env['API_KEY']}
         for key, value in expected.items():
             with self.subTest(flag=key): self.assertEqual(self.value(args, key), value)

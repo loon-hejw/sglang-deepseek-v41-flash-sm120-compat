@@ -10,7 +10,7 @@ Usage: MODEL_DIR=/path/to/checkpoint CACHE_DIR=/path/to/cache \
 
 Starts a detached container; --dry-run prints a redacted command without writes.
 GPU_DEVICES must select exactly four distinct GPU indices or GPU UUIDs.
-Defaults: PORT=18001, SERVED_MODEL_NAME=deepseek-v4.1-flash-1017,
+Defaults: PORT=18001, SERVED_MODEL_NAME=deepseek-v4.1-flash-1214,
 CONTAINER_NAME=deepseek-v41-flash-sm120-compat-tp4, MEM_FRACTION=0.85,
 CONTEXT_LENGTH=1048576, MAX_RUNNING_REQUESTS=16, ENABLE_HICACHE=1,
 HICACHE_RATIO=2, MAX_NEW_TOKENS_LIMIT=393216. IMAGE may override the local image.
@@ -22,12 +22,12 @@ EOF
 if [[ "${1:-}" == --help && $# == 1 ]]; then usage; exit 0; fi
 if [[ $# != 0 && ! ( $# == 1 && "$1" == --dry-run ) ]]; then usage >&2; exit 2; fi
 dry_run=${1:-}
-: "${MODEL_DIR:?set MODEL_DIR to the pinned DeepSeek-V4.1-Flash-1017 checkpoint}"
+: "${MODEL_DIR:?set MODEL_DIR to the pinned DeepSeek-V4.1-Flash-1214 checkpoint}"
 : "${CACHE_DIR:?set CACHE_DIR to a version-specific persistent cache directory}"
-IMAGE=${IMAGE:-local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4}
+IMAGE=${IMAGE:-local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1}
 GPU_DEVICES=${GPU_DEVICES:-0,1,2,3}
 PORT=${PORT:-18001}
-SERVED_MODEL_NAME=${SERVED_MODEL_NAME:-deepseek-v4.1-flash-1017}
+SERVED_MODEL_NAME=${SERVED_MODEL_NAME:-deepseek-v4.1-flash-1214}
 CONTAINER_NAME=${CONTAINER_NAME:-deepseek-v41-flash-sm120-compat-tp4}
 MEM_FRACTION=${MEM_FRACTION:-0.85}
 CONTEXT_LENGTH=${CONTEXT_LENGTH:-1048576}
@@ -98,8 +98,6 @@ cmd=(docker run --detach --restart no
   --env SGLANG_SPEC_TP_SYNC=rng
   --env SGLANG_ENABLE_PCIE_IPC_ALLREDUCE=1
   --env SGLANG_PCIE_IPC_MAX_NUMEL=41943040
-  --env SGLANG_ENABLE_DSV41_ENGRAM_HOST_TABLE=1
-  --env SGLANG_DSV41_ENGRAM_HOST_TABLE_LAYOUT=per_rank
   --env SGLANG_MOE_COPY_WEIGHT_VIEWS_BEFORE_H2D=1
   --env SGLANG_ENABLE_SM120_MXFP8_SKINNY_GEMM=1
   --env SGLANG_ENABLE_BF16_SKINNY_LM_HEAD=1
@@ -107,7 +105,7 @@ cmd=(docker run --detach --restart no
   --env SGLANG_NUMA_BIND_V2=0
   --env SGLANG_MAX_NEW_TOKENS_LIMIT="$MAX_NEW_TOKENS_LIMIT"
   --env SGLANG_ENABLE_HEALTH_ENDPOINT_GENERATION=0
-  --env MAX_JOBS=4
+  --env MAX_JOBS="${MAX_JOBS:-4}"
   --env TORCHINDUCTOR_CACHE_DIR=/root/.cache/torchinductor
   --env TRITON_CACHE_DIR=/root/.cache/triton
   --env TILELANG_CACHE_DIR=/root/.cache/tilelang)
@@ -130,6 +128,7 @@ cmd+=(serve --model-path "$container_model_path"
   --context-length "$CONTEXT_LENGTH" --mem-fraction-static "$MEM_FRACTION"
   --kv-cache-dtype fp8_e4m3 --attention-backend dsv4
   --moe-runner-backend flashinfer_mxfp4 --fp8-gemm-backend flashinfer_cutlass
+  --engram-config '{"placement": "cpu", "replication": "none"}'
   --load-format instanttensor --warmups serving_coverage
   --enable-encoder-swa-bounded-replay --enable-decoder-swa-bounded-replay
   --reasoning-parser deepseek-v41 --tool-call-parser deepseekv41

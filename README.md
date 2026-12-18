@@ -28,11 +28,11 @@ This fork's contributions are the V4.1 compatibility adaptations, regression tes
 
 ## Published scope
 
-This repository publishes source, configuration, validation summaries and the Linux amd64 candidate `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`. **This is a candidate, not a stable fork release; end-to-end literal generation remains unreliable.** Its registry manifest digest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`; see the [publication receipt](compat/publication.json). The upstream stable image `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.4.3` does not include this fork's compatibility fixes.
+This repository publishes source, configuration, validation summaries and the Linux amd64 candidate `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`. **This is a candidate, not a stable fork release; end-to-end literal generation remains unreliable.** Its registry manifest digest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`; this repository does not currently publish a downloadable container image for `v0.5.1-rc.1`; build locally with [BUILDING.md](BUILDING.md) (previous `v0.4.4-rc.4` stays tagged on `v0.4.4-rc.4`). The upstream stable image `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0` does not include this fork's compatibility fixes.
 
 | Item | Profile |
 | --- | --- |
-| Model | `deepseek-ai/DeepSeek-V4.1-Flash-1017` at revision `1bae0e1088993b9b82de08f59de5be5a34e42170` |
+| Model | `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `main` |
 | Hardware | Four 96 GB RTX PRO 6000 Blackwell GPUs (SM120), working PCIe P2P, Linux amd64 |
 | Parallelism | TP4 / attention DP1 / EP2; no MoE all-to-all backend |
 | Speculation | DSPARK block 5, automatic SPS profiling, compact ragged verification |
@@ -40,25 +40,25 @@ This repository publishes source, configuration, validation summaries and the Li
 | KV / static memory fraction | FP8 E4M3 / 0.85 |
 | Host memory | Engram tables use about 189 GiB plus HiCache and runtime allocations; the qualified host has 503 GiB RAM |
 | Storage | About 480 GiB for the checkpoint, additional image/build space, and a persistent compilation cache |
-| API | OpenAI chat completions; default model `deepseek-v4.1-flash-1017`, host port `18001` |
+| API | OpenAI chat completions; default model `deepseek-v4.1-flash-1214`, host port `18001` |
 
 For the retained shared-host configuration, set `HOST_PROFILE=shared` and an explicit `NUMA_MEMORY_NODE` matching the selected GPUs. This applies a 224 GiB memory cap, no swap, a 16 CPU quota, process-local THP disable and HiCache ratio 0.1 while keeping TP4 / attention DP1 / EP2. The standalone launcher does not reserve cluster GPUs or continuously supervise host resources. See the [shared-host instructions](RUN.md#shared-host-profile) and the [preliminary topology comparison](compat/topology-comparison-20261103.json). That experiment completed 204 quality requests and 18 of 48 performance batches before being deliberately ended; it does not qualify the unfinished workloads or a stable release.
 
 ## Quick start
 
-Use a Linux amd64 Docker host meeting the hardware requirements above. The GHCR package is currently private: sign in with `docker login ghcr.io` using an account with package read access before pulling. Anonymous pull access has not been enabled. Pull the candidate and download the pinned model before starting the service. To build `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` yourself, follow [BUILDING.md](BUILDING.md) and set `IMAGE` to that local image instead.
+Use a Linux amd64 Docker host meeting the hardware requirements above. The GHCR package is currently private: sign in with `docker login ghcr.io` using an account with package read access before pulling. Anonymous pull access has not been enabled. Pull the candidate and download the pinned model before starting the service. To build `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` yourself, follow [BUILDING.md](BUILDING.md) and set `IMAGE` to that local image instead.
 
 ```bash
 git clone https://github.com/loon-hejw/sglang-deepseek-v41-flash-sm120-compat.git
 cd sglang-deepseek-v41-flash-sm120-compat
-export IMAGE=ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4
+export IMAGE=local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1
 docker pull --platform linux/amd64 "$IMAGE"
-hf download deepseek-ai/DeepSeek-V4.1-Flash-1017 \
-  --revision 1bae0e1088993b9b82de08f59de5be5a34e42170 \
-  --local-dir /srv/models/DeepSeek-V4.1-Flash-1017
+hf download deepseek-ai/DeepSeek-V4.1-Flash-1214 \
+  --revision main \
+  --local-dir /srv/models/DeepSeek-V4.1-Flash-1214
 
-export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1017
-export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.4.4-rc.4-tp4
+export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1214
+export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.5.1-rc.1-tp4
 export GPU_DEVICES=0,1,2,3
 # Set API_KEY in your environment to require bearer authentication.
 bash examples/serve-compat-tp4.sh --dry-run
@@ -69,11 +69,11 @@ The launcher selects only the four requested devices, mounts the model read-only
 
 ## Validation and limits
 
-The separately built `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` was tested on 2026-11-03. Its local OCI index identity is `sha256:bb27bdd8172e86db037840528b971fa5e2ec8d055236f49a3930d73be4ac58e7`, from source commit `b808761fbef06cec27ce7b3afc55c372cefa78c1`. Publication reused its Linux amd64 runtime manifest, configuration and all 79 layers byte for byte, without rebuilding. The registry digest identifies that platform manifest; the local index additionally contained a build attestation omitted from publication. A local rebuild is a different artifact and needs its own validation.
+The separately built `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` was tested on 2026-11-03. Its local OCI index identity is `sha256:bb27bdd8172e86db037840528b971fa5e2ec8d055236f49a3930d73be4ac58e7`, from source commit `b808761fbef06cec27ce7b3afc55c372cefa78c1`. Publication reused its Linux amd64 runtime manifest, configuration and all 79 layers byte for byte, without rebuilding. The registry digest identifies that platform manifest; the local index additionally contained a build attestation omitted from publication. A local rebuild is a different artifact and needs its own validation.
 
 - Installed-image CPU: 1,198 cases and 691 subtests passed; one CUDA-only compact-verify test was skipped.
 - Native CUDA: eight installed Triton Markov combine / CUDA Graph replay cases passed, with no skips. This is a separate suite from the skipped CPU-build case.
-- The same four RTX PRO 6000 Blackwell GPUs ran three sequential workload modes. `rc3_on` uses `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.3` with DSPARK; `rc4_on` and `rc4_off` use `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` with DSPARK enabled and disabled respectively. The dependency version lists were identical.
+- The same four RTX PRO 6000 Blackwell GPUs ran three sequential workload modes. `rc3_on` uses `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.3` with DSPARK; `rc4_on` and `rc4_off` use `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` with DSPARK enabled and disabled respectively. The dependency version lists were identical.
 
 | Mode | Quality suite | Literal-tool suite |
 | --- | --- | --- |
@@ -113,33 +113,34 @@ SGLang series, applied in order to the pinned SGLang commit:
 | 12 | `12-mhc-mix-vec-reduce.patch` | [sgl-project/sglang#42864](https://github.com/sgl-project/sglang/pull/42864), ported | Vectorized mHC reduce; 160 K slices at SM120 decode |
 | 13 | `13-mhc-prefill-stats-overlap.patch` | [sgl-project/sglang#42985](https://github.com/sgl-project/sglang/pull/42985), ported | Wide prefill overlaps the mHC mix stats with the TP all-reduce again (#42245 removed it; measured prefill regression) |
 | 14 | `14-pcie-ipc-gather.patch` | [sgl-project/sglang#42863](https://github.com/sgl-project/sglang/pull/42863) | TP4 logits and DSpark vocab gathers on FlashInfer PCIe-IPC |
-| 15 | `15-dsv41-request-window-history-check.patch` | [sgl-project/sglang#42921](https://github.com/sgl-project/sglang/pull/42921), rebased | Request-window history checked once per layout with an async device assert (no prefill host sync) |
-| 16 | `16-bf16-skinny-lm-head.patch` | [sgl-project/sglang#42867](https://github.com/sgl-project/sglang/pull/42867) | Opt-in weight-streaming BF16 LM head GEMM at <= 16 rows (`SGLANG_ENABLE_BF16_SKINNY_LM_HEAD`) |
-| 17 | `17-serving-coverage-warmup.patch` | [sgl-project/sglang#37541](https://github.com/sgl-project/sglang/pull/37541) | `--warmups serving_coverage`: real requests through every serving path, including decodes at every power-of-two batch size up to the running-request limit |
-| 18 | `18-dspark-sps-autotune.patch` | not yet upstream | `--speculative-dspark-sps-autotune off\|auto\|force`: fit the DSpark SPS cost table at startup from real decode steps per batch size and verify tier plus a per-verify-token context term, cached per configuration |
-| 19 | `19-ragged-sub-width-tiers.patch` | [sgl-project/sglang#43011](https://github.com/sgl-project/sglang/pull/43011), rebased (closed upstream) | Opt-in ragged-verify tiers below one request's width (`SGLANG_RAGGED_VERIFY_SUB_WIDTH_TIERS`) |
-| 20 | `20-dspark-verify-pad-last-row.patch` | [sgl-project/sglang#43374](https://github.com/sgl-project/sglang/pull/43374) | No top-p renormalization on compact-verify padding rows |
-| 21 | `21-compact-verify-committed-seq-lens.patch` | [sgl-project/sglang#43225](https://github.com/sgl-project/sglang/pull/43225) | Compact verify passes committed CPU lengths to self-adding backends |
-| 22 | `22-dsv41-candidate-scorer.patch` | [sgl-project/sglang#43401](https://github.com/sgl-project/sglang/pull/43401) | Paged decode consumer layers score only their candidate blocks |
-| 23 | `23-dsv41-wo-a-fp8-weight.patch` | [sgl-project/sglang#43008](https://github.com/sgl-project/sglang/pull/43008) | SM120 decode/verify WO-A reads an exact FP8 weight copy (`SGLANG_DSV41_WO_A_FP8_COPY`, default on) |
-| 24 | `24-encoder-swa-replay-multimodal.patch` | [sgl-project/sglang#43241](https://github.com/sgl-project/sglang/pull/43241) | Under encoder SWA bounded replay, the server warms up the image path on CUDA, where replay carries image inputs |
-| 25 | `25-dsv41-indexer-prefill-tile-budget.patch` | [sgl-project/sglang#43376](https://github.com/sgl-project/sglang/pull/43376) | Prefill indexer score tiles sized from free memory, scratch counted, no padded copy (OOM fix) |
-| 26 | `26-dspark-smoothed-budget-sizing.patch` | not yet upstream | Host verify-budget sizing from a per-request running average of lagged survival (opt-in) |
-| 27 | `27-dspark-read-accept-no-alias.patch` | [sgl-project/sglang#42812](https://github.com/sgl-project/sglang/pull/42812), amended for #43790 | DSpark folded accept results are copied before the next verify replay, so TP ranks commit the same tokens under overlap scheduling with HiCache; the in-graph accept still writes the static buffers |
-| 28 | `28-chat-usage-completion-tokens-details.patch` | [sgl-project/sglang#45131](https://github.com/sgl-project/sglang/pull/45131) | Usage also reports reasoning tokens at `usage.completion_tokens_details.reasoning_tokens`, where OpenAI clients and gateways read them |
-| 29 | `29-openai-error-envelope.patch` | [sgl-project/sglang#45130](https://github.com/sgl-project/sglang/pull/45130) | OpenAI routes return errors in OpenAI's error format |
-| 30 | `30-openai-abort-finish-reason.patch` | [sgl-project/sglang#45132](https://github.com/sgl-project/sglang/pull/45132) | Aborted requests are reported as an error or a stop, never `finish_reason: "abort"` |
-| 31 | `31-openai-stream-exception-frame.patch` | [sgl-project/sglang#45133](https://github.com/sgl-project/sglang/pull/45133) | Failed chat and completion streams end with an error frame and `[DONE]` |
-| 32 | `32-dsv41-effort-minimal-medium.patch` | [sgl-project/sglang#45134](https://github.com/sgl-project/sglang/pull/45134) | DeepSeek-V4.1 supports `reasoning_effort` `minimal` and `medium` |
-| 33 | `33-compat-verify-penalties.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Restore additive and repetition penalties across DFLASH/DSPARK verify and skip gates |
-| 34 | `34-compat-committed-penalty-state.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Track all committed speculative output tokens exactly once across batch reuse/filter/merge |
-| 35 | `35-compat-tool-final-flush.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Flush all completed tool arguments once, including complete final name chunks |
-| 36 | `36-compat-reasoning-prefix.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Hold trailing partial reasoning and tool markers in normal text |
-| 37 | `37-compat-request-routing-key.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Preserve request routing keys when slicing batched generation requests |
-| 38 | `38-compat-deepgemm-warmup-budget.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Skip DeepGEMM warmup when no supported shape fits available memory |
-| 39 | `39-compat-draft-sentinel.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Keep degenerate Markov greedy draft rows within vocabulary bounds |
-| 40 | `40-compat-cpu-regressions.patch` | Local regression tests for migrated fixes; see [migration audit](compat/migration.json) | CPU regression coverage for migrated behavior and retained V4.1 DSML parsing |
-| 41 | `41-v41-tool-literal-reasoning.patch` | Local V4.1 parser regression fix | Preserve literal think markers inside tool parameters across streaming boundaries and non-streaming parsing |
+| 15 | `15-bf16-skinny-lm-head.patch` | [sgl-project/sglang#42867](https://github.com/sgl-project/sglang/pull/42867) | Opt-in weight-streaming BF16 LM head GEMM at <= 16 rows (`SGLANG_ENABLE_BF16_SKINNY_LM_HEAD`) |
+| 16 | `16-serving-coverage-warmup.patch` | [sgl-project/sglang#37541](https://github.com/sgl-project/sglang/pull/37541) | `--warmups serving_coverage`: real requests through every serving path, including decodes at every power-of-two batch size up to the running-request limit |
+| 17 | `17-dspark-sps-autotune.patch` | not yet upstream | `--speculative-dspark-sps-autotune off\|auto\|force`: fit the DSpark SPS cost table at startup from real decode steps per batch size and verify tier plus a per-verify-token context term, cached per configuration |
+| 18 | `18-ragged-sub-width-tiers.patch` | [sgl-project/sglang#43011](https://github.com/sgl-project/sglang/pull/43011), rebased (closed upstream) | Opt-in ragged-verify tiers below one request's width (`SGLANG_RAGGED_VERIFY_SUB_WIDTH_TIERS`) |
+| 19 | `19-dspark-verify-pad-last-row.patch` | [sgl-project/sglang#43374](https://github.com/sgl-project/sglang/pull/43374) | No top-p renormalization on compact-verify padding rows |
+| 20 | `20-compact-verify-committed-seq-lens.patch` | [sgl-project/sglang#43225](https://github.com/sgl-project/sglang/pull/43225) | Compact verify passes committed CPU lengths to self-adding backends |
+| 21 | `21-dsv41-candidate-scorer.patch` | [sgl-project/sglang#43401](https://github.com/sgl-project/sglang/pull/43401) | Paged decode consumer layers score only their candidate blocks |
+| 22 | `22-dsv41-wo-a-fp8-weight.patch` | [sgl-project/sglang#43008](https://github.com/sgl-project/sglang/pull/43008) | SM120 decode/verify WO-A reads an exact FP8 weight copy (`SGLANG_DSV41_WO_A_FP8_COPY`, default on) |
+| 23 | `23-encoder-swa-replay-multimodal.patch` | [sgl-project/sglang#43241](https://github.com/sgl-project/sglang/pull/43241) | Under encoder SWA bounded replay, the server warms up the image path on CUDA, where replay carries image inputs |
+| 24 | `24-dsv41-indexer-prefill-tile-budget.patch` | [sgl-project/sglang#43376](https://github.com/sgl-project/sglang/pull/43376) | Prefill indexer score tiles sized from free memory, scratch counted, no padded copy (OOM fix) |
+| 25 | `25-dspark-smoothed-budget-sizing.patch` | not yet upstream | Host verify-budget sizing from a per-request running average of lagged survival (opt-in) |
+| 26 | `26-dspark-read-accept-no-alias.patch` | [sgl-project/sglang#42812](https://github.com/sgl-project/sglang/pull/42812), amended for #43790 | DSpark folded accept results are copied before the next verify replay, so TP ranks commit the same tokens under overlap scheduling with HiCache; the in-graph accept still writes the static buffers |
+| 27 | `27-openai-error-envelope.patch` | [sgl-project/sglang#45130](https://github.com/sgl-project/sglang/pull/45130) | OpenAI routes return errors in OpenAI's error format |
+| 28 | `28-openai-abort-finish-reason.patch` | [sgl-project/sglang#45132](https://github.com/sgl-project/sglang/pull/45132) | Aborted requests are reported as an error or a stop, never `finish_reason: "abort"` |
+| 29 | `29-openai-stream-exception-frame.patch` | [sgl-project/sglang#45133](https://github.com/sgl-project/sglang/pull/45133) | Failed chat and completion streams end with an error frame and `[DONE]` |
+| 30 | `30-flashinfer-cutlass-moe-workspace.patch` | upstream `v0.5.0` | FlashInfer CUTLASS MoE workspace sizing fix for SM120 high-concurrency batches |
+| 31 | `31-compat-verify-penalties.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Restore additive and repetition penalties across DFLASH/DSPARK verify and skip gates |
+| 32 | `32-compat-committed-penalty-state.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Track all committed speculative output tokens exactly once across batch reuse/filter/merge |
+| 33 | `33-compat-tool-final-flush.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Flush all completed tool arguments once, including complete final name chunks |
+| 34 | `34-compat-reasoning-prefix.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Hold trailing partial reasoning and tool markers in normal text |
+| 35 | `35-compat-request-routing-key.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Preserve request routing keys when slicing batched generation requests |
+| 36 | `36-compat-deepgemm-warmup-budget.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Skip DeepGEMM warmup when no supported shape fits available memory |
+| 37 | `37-compat-draft-sentinel.patch` | [Ombori 0731](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) compatibility port; see [migration audit](compat/migration.json) | Keep degenerate Markov greedy draft rows within vocabulary bounds |
+| 38 | `38-1214-dsml-keep-whitespace.patch` | [sgl-project/sglang#53065](https://github.com/sgl-project/sglang/pull/53065), backported | Preserve leading and trailing whitespace/indentation in DSML tool string arguments |
+| 39 | `39-1214-dsml-closing-tag-in-arg.patch` | [sgl-project/sglang#57242](https://github.com/sgl-project/sglang/pull/57242), backported | Prevent premature truncation when DSML tool arguments contain literal closing tags |
+| 40 | `40-1214-dspark-rope-lookahead.patch` | [sgl-project/sglang#53094](https://github.com/sgl-project/sglang/pull/53094), backported | Fix DSpark RoPE lookahead step alignment |
+| 41 | `41-compat-cpu-regressions.patch` | Local regression tests for migrated fixes; see [migration audit](compat/migration.json) | CPU regression coverage for migrated behavior and retained V4.1 DSML parsing |
+| 42 | `42-v41-tool-literal-reasoning.patch` | Local V4.1 parser regression fix | Preserve literal think markers inside tool parameters across streaming boundaries and non-streaming parsing (with `tool_start_at_line_start = True` on `v0.5.0`) |
 
 FlashInfer series, applied to the pinned FlashInfer commit:
 

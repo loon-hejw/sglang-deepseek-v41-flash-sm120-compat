@@ -2,17 +2,17 @@
 
 For preparation, cache migration, upgrade/rollback and troubleshooting, use the [engineering handbook](docs/ENGINEERING.md) ([中文](docs/ENGINEERING.zh-CN.md)). This page remains the launcher and request-interface reference.
 
-Use `deepseek-ai/DeepSeek-V4.1-Flash-1017` at revision `1bae0e1088993b9b82de08f59de5be5a34e42170`. Pull the Linux amd64 candidate `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`, or build `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` as described in [BUILDING.md](BUILDING.md). The published manifest digest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`; see [compat/publication.json](compat/publication.json) for artifact identity and [compat/validation.json](compat/validation.json) for known limits. This candidate does not guarantee literal preservation in generated tool arguments.
+Use `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `main`. Pull the Linux amd64 candidate `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`, or build `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` as described in [BUILDING.md](BUILDING.md). The published manifest digest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`; see [compat/validation.json](compat/validation.json) for known limits. This candidate does not guarantee literal preservation in generated tool arguments.
 
 ## Launch and lifecycle
 
 The GHCR package is currently private. Run `docker login ghcr.io` using an account with package read access before pulling; anonymous pulls are not available yet.
 
 ```bash
-export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1017
-export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.4.4-rc.4-tp4
+export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1214
+export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.5.1-rc.1-tp4
 export GPU_DEVICES=0,1,2,3
-export IMAGE=ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4
+export IMAGE=local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1
 docker pull --platform linux/amd64 "$IMAGE"
 # Supply API_KEY in your environment if authentication is required.
 bash examples/serve-compat-tp4.sh --dry-run
@@ -38,11 +38,11 @@ Restart a stopped container with its saved configuration using `docker start dee
 | --- | --- |
 | `MODEL_DIR` | Required, checkpoint directory; mounted read-only |
 | `CACHE_DIR` | Required, version-specific persistent directory mounted at `/root/.cache` |
-| `IMAGE` | `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` |
+| `IMAGE` | `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` |
 | `GPU_DEVICES` | `0,1,2,3`; exactly four GPU indices or full GPU UUIDs |
 | `PORT` | `18001`, mapped to container port 8000 |
 | `CONTAINER_NAME` | `deepseek-v41-flash-sm120-compat-tp4` |
-| `SERVED_MODEL_NAME` | `deepseek-v4.1-flash-1017` |
+| `SERVED_MODEL_NAME` | `deepseek-v4.1-flash-1214` |
 | `API_KEY` | Optional bearer token, supplied at runtime |
 | `CONTEXT_LENGTH` | `1048576`, maximum per-request context |
 | `MAX_RUNNING_REQUESTS` | `16`, supported range 1–16 |
@@ -77,7 +77,7 @@ This profile caps container memory at 224 GiB with no swap and sets a 16 CPU quo
 
 The launcher does not reserve GPUs from a cluster scheduler or supervise host memory. Before starting, arrange exclusive GPU ownership, leave room for the OS and other services, and use a site-specific supervisor if needed. The measured deployment required at least 232 GiB available host memory before startup and stopped its test instance below 8 GiB available; those operational guards are not implemented by this standalone launcher.
 
-The [preliminary topology comparison](compat/topology-comparison-20261103.json) used the published `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` platform manifest without rebuilding. It retained this profile after comparing it with attention DP4 / EP4 and a DP LM head. The experimental configuration needed static memory fraction 0.90; it could not allocate a KV pool at 0.85. Different GPU groups, NUMA nodes and derived scheduler settings also limit causal attribution to DP alone.
+The [preliminary topology comparison](compat/topology-comparison-20261103.json) used the published `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` platform manifest without rebuilding. It retained this profile after comparing it with attention DP4 / EP4 and a DP LM head. The experimental configuration needed static memory fraction 0.90; it could not allocate a KV pool at 0.85. Different GPU groups, NUMA nodes and derived scheduler settings also limit causal attribution to DP alone.
 
 All 204 primary quality requests completed: 100/102 passed with the retained profile and 97/102 with the experimental profile. The same small synthetic suite used temperatures 0/1, with `high` thinking for code/reasoning. Thinking-budget exhaustion and literal tool-argument failures remain. The experimental long-context formatting failure contained correct values inside Markdown fences. These observations do not establish general quality differences.
 
@@ -103,7 +103,7 @@ Save a request such as this as `request.json`:
 
 ```json
 {
-  "model": "deepseek-v4.1-flash-1017",
+  "model": "deepseek-v4.1-flash-1214",
   "messages": [{"role": "user", "content": "Implement Python valid_brackets(text) for matching ()[]{} while ignoring other characters. Return only Python code."}]
 }
 ```
@@ -130,4 +130,4 @@ The 1M limit is per request; all requests share the device KV pool. The candidat
 
 For the earlier `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.3` artifact, the empty-cache first start took 2343 seconds on the qualified host, including compilation, CUDA Graph capture and automatic SPS profiling. Later starts can reuse compatible compilation artifacts and SPS tables, but still load weights and capture process-local CUDA Graphs. No controlled warm-restart benchmark has been made. Preserve the cache bind mount; a different image, GPU architecture or key configuration may invalidate entries. On a new host, measure SPS again rather than assuming identical GPU models imply identical communication costs.
 
-`examples/serve-deepseek-v41-flash-tp4.sh` is retained as the upstream baseline recipe and defaults to `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.4.3`. Use the compatibility launcher above for this fork.
+`examples/serve-deepseek-v41-flash-tp4.sh` is retained as the upstream baseline recipe and defaults to `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0`. Use the compatibility launcher above for this fork.

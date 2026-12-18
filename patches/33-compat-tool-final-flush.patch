@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
-index d947931..ab0a89a 100644
+index 543134b..bbcfb73 100644
 --- a/python/sglang/srt/entrypoints/openai/serving_chat.py
 +++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
-@@ -3252,27 +3252,23 @@ class OpenAIServingChat(OpenAIServingBase):
+@@ -3809,27 +3809,23 @@ class OpenAIServingChat(OpenAIServingBase):
          ):
              return None
  
@@ -47,7 +47,7 @@ index d947931..ab0a89a 100644
              # Create tool call chunk with remaining arguments
              tool_call = ToolCall(
                  id=None,  # No ID for argument deltas
-@@ -3296,6 +3292,6 @@ class OpenAIServingChat(OpenAIServingBase):
+@@ -3853,6 +3849,6 @@ class OpenAIServingChat(OpenAIServingBase):
                  model=request.model,
              )
  
@@ -58,7 +58,7 @@ index d947931..ab0a89a 100644
 +            detector.streamed_args_for_tool[tool_index] = expected_call
 +        return "".join(sse_chunks) or None
 diff --git a/python/sglang/srt/function_call/base_format_detector.py b/python/sglang/srt/function_call/base_format_detector.py
-index 6905f42..f238620 100644
+index 86d11be..219996b 100644
 --- a/python/sglang/srt/function_call/base_format_detector.py
 +++ b/python/sglang/srt/function_call/base_format_detector.py
 @@ -267,6 +267,10 @@ class BaseFormatDetector(ABC):

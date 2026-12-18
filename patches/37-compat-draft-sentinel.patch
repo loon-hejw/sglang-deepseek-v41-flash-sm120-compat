@@ -1,5 +1,5 @@
 diff --git a/python/sglang/kernels/ops/speculative/dspark/dspark_draft_model.py b/python/sglang/kernels/ops/speculative/dspark/dspark_draft_model.py
-index 2890366..1485ca5 100644
+index 820be33..0c46552 100644
 --- a/python/sglang/kernels/ops/speculative/dspark/dspark_draft_model.py
 +++ b/python/sglang/kernels/ops/speculative/dspark/dspark_draft_model.py
 @@ -137,7 +137,10 @@ def _markov_greedy_combine_kernel(

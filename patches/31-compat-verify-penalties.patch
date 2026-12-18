@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/speculative/dflash_utils.py b/python/sglang/srt/speculative/dflash_utils.py
-index 63ea76f..eb6bff8 100644
+index b12550e..186a555 100644
 --- a/python/sglang/srt/speculative/dflash_utils.py
 +++ b/python/sglang/srt/speculative/dflash_utils.py
-@@ -19,6 +19,7 @@ from sglang.srt.layers.sampler import (
+@@ -21,6 +21,7 @@ from sglang.srt.layers.sampler import (
      apply_custom_logit_processor,
      top_p_normalize_probs_torch,
  )
@@ -10,7 +10,7 @@ index 63ea76f..eb6bff8 100644
  from sglang.srt.managers.schedule_batch import Req
  from sglang.srt.model_executor.runner_utils.pool import borrow_graph_pool
  from sglang.srt.runtime_context import get_spec
-@@ -247,7 +248,7 @@ def apply_dflash_verify_logits_adjustments(
+@@ -227,7 +228,7 @@ def apply_dflash_verify_logits_adjustments(
      """Apply sampling-time logit adjustments for DFlash verify in place.
  
      This keeps v1 and v2 verify semantics aligned while letting overlap scheduling
@@ -19,7 +19,7 @@ index 63ea76f..eb6bff8 100644
      repeated `[bs * draft_token_num, vocab]` penalty tensor every step.
      """
      if sampling_info is None:
-@@ -273,57 +274,32 @@ def apply_dflash_verify_logits_adjustments(
+@@ -253,57 +254,32 @@ def apply_dflash_verify_logits_adjustments(
              num_tokens_in_batch=draft_token_num,
          )
  
@@ -99,10 +99,10 @@ index 63ea76f..eb6bff8 100644
  
  def _get_or_create_chain_verify_buffers(
 diff --git a/python/sglang/srt/speculative/dflash_worker_v2.py b/python/sglang/srt/speculative/dflash_worker_v2.py
-index 547c7fd..10bf35b 100644
+index 70717e9..0c066b3 100644
 --- a/python/sglang/srt/speculative/dflash_worker_v2.py
 +++ b/python/sglang/srt/speculative/dflash_worker_v2.py
-@@ -623,7 +623,8 @@ class DFlashWorkerV2(BaseSpecWorker):
+@@ -640,7 +640,8 @@ class DFlashWorkerV2(BaseSpecWorker):
          return (
              sampling_info.is_all_greedy
              and not sampling_info.has_custom_logit_processor
@@ -113,10 +113,10 @@ index 547c7fd..10bf35b 100644
              and getattr(sampling_info, "grammar_mask", None) is None
              and getattr(sampling_info, "logit_bias", None) is None
 diff --git a/python/sglang/srt/speculative/dspark_components/dspark_verify.py b/python/sglang/srt/speculative/dspark_components/dspark_verify.py
-index 043ef93..0b19c69 100644
+index 63e7219..631b9a8 100644
 --- a/python/sglang/srt/speculative/dspark_components/dspark_verify.py
 +++ b/python/sglang/srt/speculative/dspark_components/dspark_verify.py
-@@ -62,7 +62,9 @@ def verify_logits_adjustments_are_noop(sampling_info) -> bool:
+@@ -100,7 +100,9 @@ def verify_logits_adjustments_are_noop(sampling_info) -> bool:
          return True
      if sampling_info.has_custom_logit_processor:
          return False

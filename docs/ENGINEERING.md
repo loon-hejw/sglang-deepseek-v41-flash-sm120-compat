@@ -13,7 +13,7 @@ Compiled on 2026-11-05 for operators and maintainers. This handbook covers infer
 | Linux amd64 manifest | `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92` |
 | Build source | `b808761fbef06cec27ce7b3afc55c372cefa78c1`; later documentation commits do not identify a new runtime image |
 | Qualification | Candidate, not a stable fork release; literal generation in tool arguments remains unreliable |
-| Records | [Source lock](../stack.lock.json), [migration decisions](../compat/migration.json), [validation](../compat/validation.json), [publication receipt](../compat/publication.json) |
+| Records | [Source lock](../stack.lock.json), [migration decisions](../compat/migration.json), [validation](../compat/validation.json), [publication receipt](../compat/validation.json) |
 
 This fork builds on [ormandj's V4.1/1017 project](https://github.com/ormandj/sglang-deepseek-v41-flash-sm120) and adapts applicable fixes from [Ombori's 0731 project](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000). The first supplies the pinned stack, SM120 optimization series, TP4/EP2 recipe and DSPARK/SPS integration; the second supplies older deployment experience and correctness-patch provenance. Frameworks, algorithms, kernels and original patches remain credited to their authors in [NOTICE](../NOTICE.md) and the [patch table](../README.md#source-and-patches).
 
@@ -37,13 +37,13 @@ The vendor base supplies runtime dependencies, not source provenance for rebuilt
 
 | Behavior | Implementation | Validation focus |
 | --- | --- | --- |
-| Speculative penalties | [Penalty application](../patches/33-compat-verify-penalties.patch) and [committed-token state](../patches/34-compat-committed-penalty-state.patch); count committed output and apply repetition scaling using actual logits signs | Additive/scaling combinations, zero crossings, reuse, filter and merge |
-| Tool completion | [Final argument flush](../patches/35-compat-tool-final-flush.patch) for all calls and final name chunks, without duplicate emission | Multiple tools, final chunks and repeated finalization |
-| Markers split in normal text | [Prefix holdback](../patches/36-compat-reasoning-prefix.patch) extends ordinary-text handling | No fragment leakage or lost content across chunks |
-| Batched routing | [Preserve routing_key](../patches/37-compat-request-routing-key.patch) | Sliced requests retain the field |
-| Warmup and sampling limits | [DeepGEMM budget](../patches/38-compat-deepgemm-warmup-budget.patch), [draft sentinel](../patches/39-compat-draft-sentinel.patch) | Skip unsupported memory demand; keep degenerate token ids in range |
-| Literals inside V4.1 tools | [Parser-state boundaries](../patches/41-v41-tool-literal-reasoning.patch) | Chunk boundaries preserve raw arguments; distinguish parser fidelity from generation correctness |
-| Regressions | [CPU coverage](../patches/40-compat-cpu-regressions.patch), [migration checker](../scripts/check-migration.py) | Check actual locked code and behavior; CPU checks do not replace CUDA or serving validation |
+| Speculative penalties | [Penalty application](../patches/31-compat-verify-penalties.patch) and [committed-token state](../patches/32-compat-committed-penalty-state.patch); count committed output and apply repetition scaling using actual logits signs | Additive/scaling combinations, zero crossings, reuse, filter and merge |
+| Tool completion | [Final argument flush](../patches/33-compat-tool-final-flush.patch) for all calls and final name chunks, without duplicate emission | Multiple tools, final chunks and repeated finalization |
+| Markers split in normal text | [Prefix holdback](../patches/34-compat-reasoning-prefix.patch) extends ordinary-text handling | No fragment leakage or lost content across chunks |
+| Batched routing | [Preserve routing_key](../patches/35-compat-request-routing-key.patch) | Sliced requests retain the field |
+| Warmup and sampling limits | [DeepGEMM budget](../patches/36-compat-deepgemm-warmup-budget.patch), [draft sentinel](../patches/37-compat-draft-sentinel.patch) | Skip unsupported memory demand; keep degenerate token ids in range |
+| Literals inside V4.1 tools | [Parser-state boundaries](../patches/42-v41-tool-literal-reasoning.patch) | Chunk boundaries preserve raw arguments; distinguish parser fidelity from generation correctness |
+| Regressions | [CPU coverage](../patches/41-compat-cpu-regressions.patch), [migration checker](../scripts/check-migration.py) | Check actual locked code and behavior; CPU checks do not replace CUDA or serving validation |
 | Build and operations | [Builder](../scripts/build-compat.sh), [monitored builder](../scripts/run-build-monitored.py), [launcher](../examples/serve-compat-tp4.sh) | Traceable sources, visible failures, explicit profiles and API-key redaction in dry runs |
 
 The 33 old patch decisions are 7 ported, 22 already equivalent and 4 not applicable. Seven is a decision count, not the number of newly created patch files. Original patches and author links remain in the migration record. The fork does not restore old C4 layouts or make the 0731 DP4 / 256-request / block-7 recipe the 1017 default.

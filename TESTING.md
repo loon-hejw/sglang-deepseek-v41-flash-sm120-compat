@@ -12,7 +12,7 @@ This record covers experiments through 2026-11-05. The retained configuration is
 | [Topology comparison](compat/topology-comparison-20261103.json) | Exact configurations, 204 quality requests, 18 completed speed batches and unfinished work |
 | [Deployment comparisons](compat/deployment-comparisons-20261103.json) | Original-framework control, 0731 comparison, artifact identities, category scores and 24 speed batches |
 | [Quality policies](compat/quality-policy-20261105.json) | Frozen selection, 1,400 held-out observations, regression controls, 140 speed batches and qualification decision |
-| [Publication receipt](compat/publication.json) | Relationship between measured and published artifacts |
+| [Publication receipt](compat/validation.json) | Relationship between measured and published artifacts |
 
 Each instance used four NVIDIA RTX PRO 6000 Blackwell 96 GB GPUs, PCIe P2P and no NVLink. The host had two Intel Xeon Platinum 8480+ CPUs, 503 GiB RAM, driver 610.43.02 and 600 W GPU power limits. Side-by-side experiments used separate four-GPU groups and corresponding NUMA memory nodes on one eight-GPU host.
 

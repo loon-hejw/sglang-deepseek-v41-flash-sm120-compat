@@ -82,14 +82,14 @@ def prepare(dest, names, baseline=False):
             path,submodules,archive_sha=future.result()
             source=lock['sources'][name]
             entries=lock['patches'] if name=='sglang' else lock.get(f'{name}_patches',[])
-            if baseline and name=='sglang':entries=entries[:32]
+            if baseline and name=='sglang':entries=entries[:30]
             active=[p for p in entries if 'hold' not in p]
             for patch in active:
                 diff=ROOT/patch['path']
                 if hashlib.sha256(diff.read_bytes()).hexdigest()!=patch['sha256']:raise ValueError(f'Patch hash mismatch: {diff.name}')
                 git(path,'apply','--index',str(diff))
             effective=git(path,'write-tree')
-            expected='fe51b5fbe9394b3f1c22fd1154e0284cb455973b' if baseline and name=='sglang' else source.get('effective_tree',source['tree'])
+            expected='cfe856343427189365436e03c74c48d432f4a125' if baseline and name=='sglang' else source.get('effective_tree',source['tree'])
             if effective!=expected:raise ValueError(f'{name}: effective tree {effective} != {expected}')
             receipts[name]={'repository':source['repository'],'commit':source['commit'],'tree':source['tree'],'effective_tree':effective,'patch_count':len(active),'archive_sha256':archive_sha,'submodule_gitlinks':[{k:s[k] for k in ['path','sha']} for s in submodules],'submodule_worktrees_materialized':False}
             print(f'{name}: verified source and {len(active)} patches, tree {effective}',flush=True)
@@ -101,5 +101,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dest',type=Path,required=True)
     parser.add_argument('--sources',nargs='+',choices=['sglang','flashinfer','deepgemm','triton'],default=['sglang','flashinfer','deepgemm','triton'])
-    parser.add_argument('--baseline',action='store_true',help='Prepare the unmodified V4.1 32-patch SGLang baseline')
+    parser.add_argument('--baseline',action='store_true',help='Prepare the unmodified V4.1 v0.5.0 30-patch SGLang baseline')
     args=parser.parse_args();prepare(args.dest,args.sources,args.baseline)

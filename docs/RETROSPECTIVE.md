@@ -14,11 +14,11 @@ The objective was not wholesale transplantation of old code and parameters. New 
 
 | Problem | Change and tradeoff | Evidence |
 | --- | --- | --- |
-| A speculative step can commit several tokens, making one-token penalty updates inaccurate | Track committed output through reuse/filter/merge and apply repetition scaling to actual logits signs | [Penalties](../patches/33-compat-verify-penalties.patch), [state](../patches/34-compat-committed-penalty-state.patch) |
-| Final chunks can carry complete names and arguments; multiple tools need complete finalization | Flush every completed call once, including final name chunks | [Tool completion](../patches/35-compat-tool-final-flush.patch) |
-| SSE boundaries can split markers in ordinary text | Add ordinary-text prefix holdback using existing final-flush behavior | [Marker prefixes](../patches/36-compat-reasoning-prefix.patch) |
-| Batch slicing loses a routing field | Preserve routing_key rather than introducing a new routing policy | [Request field](../patches/37-compat-request-routing-key.patch) |
-| Even the smallest warmup shape can exceed memory; degenerate scores can leave invalid ids | Choose supported shapes within budget and keep draft ids inside vocabulary bounds | [Warmup](../patches/38-compat-deepgemm-warmup-budget.patch), [sentinel](../patches/39-compat-draft-sentinel.patch) |
+| A speculative step can commit several tokens, making one-token penalty updates inaccurate | Track committed output through reuse/filter/merge and apply repetition scaling to actual logits signs | [Penalties](../patches/31-compat-verify-penalties.patch), [state](../patches/32-compat-committed-penalty-state.patch) |
+| Final chunks can carry complete names and arguments; multiple tools need complete finalization | Flush every completed call once, including final name chunks | [Tool completion](../patches/33-compat-tool-final-flush.patch) |
+| SSE boundaries can split markers in ordinary text | Add ordinary-text prefix holdback using existing final-flush behavior | [Marker prefixes](../patches/34-compat-reasoning-prefix.patch) |
+| Batch slicing loses a routing field | Preserve routing_key rather than introducing a new routing policy | [Request field](../patches/35-compat-request-routing-key.patch) |
+| Even the smallest warmup shape can exceed memory; degenerate scores can leave invalid ids | Choose supported shapes within budget and keep draft ids inside vocabulary bounds | [Warmup](../patches/36-compat-deepgemm-warmup-budget.patch), [sentinel](../patches/37-compat-draft-sentinel.patch) |
 
 These primarily establish correctness boundaries. Passing regressions does not demonstrate throughput improvement, and all 41 current SGLang patches cannot be counted as new optimizations by this fork.
 
@@ -26,7 +26,7 @@ These primarily establish correctness boundaries. Passing regressions does not d
 
 FlashInfer builds could encounter nested installer-lock waiting. The integration installs pinned compiler requirements first, then enables `FLASHINFER_BUILD_NO_PIP=1`. Triton's intended test-build option must reach CMake through its supported `TRITON_APPEND_CMAKE_ARGS` hook rather than an ineffective environment setting. Repetitive cubin output is filtered while retaining `pipefail`, so real compiler failures remain failures.
 
-Mirror bases and source caches help restricted networks only while manifest/config/layer checks and commit/patch/effective-tree checks remain mandatory. Publication reused the tested runtime artifact and verified all 79 layers rather than testing one image and publishing a rebuild. The local index contained a build attestation while publication used the runtime platform manifest; the [receipt](../compat/publication.json) explains their different digests.
+Mirror bases and source caches help restricted networks only while manifest/config/layer checks and commit/patch/effective-tree checks remain mandatory. Publication reused the tested runtime artifact and verified all 79 layers rather than testing one image and publishing a rebuild. The local index contained a build attestation while publication used the runtime platform manifest; the [receipt](../compat/validation.json) explains their different digests.
 
 Qualification remained layered: 279 local source-body CPU cases; 1198 installed-image cases and 691 subtests with one CUDA-only skip; eight separate native CUDA cases. These cannot be summed into a model-quality score. A complete network source-verification command was historically interrupted by networking; separately verified source trees and base identity retain separate evidence, not a rewritten claim that every step passed in one run.
 
@@ -34,7 +34,7 @@ Qualification remained layered: 279 local source-body CPU cases; 1198 installed-
 
 When a tool argument had to preserve `<think>literal</think>`, observed responses damaged the literal and one modified-framework response returned no tool call. Investigation followed input encoding, raw tokens, reasoning parsing, tool parsing and API output rather than treating HTTP 200 as success.
 
-The candidate's [parser fix](../patches/41-v41-tool-literal-reasoning.patch) distinguishes tool-body literals from structural reasoning markers and checks chunk-invariant argument handling. Candidate checks observed zero parser-caused argument changes, but end-to-end literal pass rates stayed low. The supported conclusion therefore concerns parser fidelity only.
+The candidate's [parser fix](../patches/42-v41-tool-literal-reasoning.patch) distinguishes tool-body literals from structural reasoning markers and checks chunk-invariant argument handling. Candidate checks observed zero parser-caused argument changes, but end-to-end literal pass rates stayed low. The supported conclusion therefore concerns parser fidelity only.
 
 A subsequent 442-request diagnosis found 20 captured inputs token-identical to the official checkpoint encoder. At reproduced positions, the target model already preferred the wrong closing marker before grammar masking; the correct marker remained allowed, and native generation without tool grammar reproduced the error. Neither disabling DSPARK nor low reasoning guaranteed preservation. Evidence did not justify another transparent framework patch or reconstructing arguments from prompts to hide the original output. `literal_generation_diagnosis` in the [validation record](../compat/validation.json) retains counts and numerical/backend limits.
 

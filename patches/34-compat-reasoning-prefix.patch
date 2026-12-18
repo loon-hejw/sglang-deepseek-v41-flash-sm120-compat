@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/parser/reasoning_parser.py b/python/sglang/srt/parser/reasoning_parser.py
-index a5f9dde..5b85b30 100644
+index a30a7a1..77ecc9c 100644
 --- a/python/sglang/srt/parser/reasoning_parser.py
 +++ b/python/sglang/srt/parser/reasoning_parser.py
-@@ -291,8 +291,12 @@ class BaseReasoningFormatDetector:
+@@ -297,8 +297,12 @@ class BaseReasoningFormatDetector:
  
          # If we're not in a reasoning block return as normal text
          if not self._in_reasoning:

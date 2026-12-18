@@ -12,7 +12,7 @@
 | [同模型并行配置对比](compat/topology-comparison-20261103.json) | 完整配置、204 次质量请求摘要、18 组已完成测速及未完成项 |
 | [框架与模型部署对比](compat/deployment-comparisons-20261103.json) | 原框架对照、0731 对照、镜像身份、分项得分及 24 组测速数据 |
 | [质量请求策略](compat/quality-policy-20261105.json) | 冻结筛选、1,400 次留出观察、回归对照、140 组测速与验收结论 |
-| [镜像发布回执](compat/publication.json) | 已测镜像与发布镜像的内容对应关系 |
+| [镜像发布回执](compat/validation.json) | 已测镜像与发布镜像的内容对应关系 |
 
 每实例使用四张 NVIDIA RTX PRO 6000 Blackwell 96 GB，PCIe P2P、无 NVLink；宿主机为双路 Intel Xeon Platinum 8480+、503 GiB RAM，驱动 610.43.02，单卡功率上限 600 W。并行部署实验使用同一八卡主机的两个四卡分组及对应 NUMA 内存节点。
 

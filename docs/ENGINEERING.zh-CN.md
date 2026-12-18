@@ -13,7 +13,7 @@
 | Linux amd64 清单 | `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92` |
 | 镜像构建源码 | `b808761fbef06cec27ce7b3afc55c372cefa78c1`；后续文档提交不等于新的运行镜像 |
 | 版本状态 | 候选版；尚未提升为本项目稳定版，工具参数字面量生成仍不可靠 |
-| 可追溯记录 | [源码锁定](../stack.lock.json)、[迁移决定](../compat/migration.json)、[验证](../compat/validation.json)、[发布回执](../compat/publication.json) |
+| 可追溯记录 | [源码锁定](../stack.lock.json)、[迁移决定](../compat/migration.json)、[验证](../compat/validation.json)、[发布回执](../compat/validation.json) |
 
 本项目基于 [ormandj 的 V4.1/1017 项目](https://github.com/ormandj/sglang-deepseek-v41-flash-sm120)，参考 [Ombori 的 0731 项目](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000)进行兼容迁移。前者提供锁定构建栈、SM120 优化系列、TP4/EP2 配方及 DSPARK/SPS 集成；后者提供旧版部署经验和正确性补丁来源。框架、算法、内核及原补丁的贡献属于原作者，完整声明见 [NOTICE](../NOTICE.md) 和 [README 补丁表](../README.md#source-and-patches)。
 
@@ -37,13 +37,13 @@ flowchart LR
 
 | 行为 | 处理方法与入口 | 验证重点 |
 | --- | --- | --- |
-| 推测解码惩罚 | [惩罚计算](../patches/33-compat-verify-penalties.patch)与[已提交 token 状态](../patches/34-compat-committed-penalty-state.patch)；累计已提交输出，在实际 logits 符号上应用重复惩罚 | 加性/乘性组合、跨零、批复用、过滤和合并 |
-| 工具调用收尾 | [完整参数刷新](../patches/35-compat-tool-final-flush.patch)；处理全部工具和最终名称分片，避免重复发出 | 多工具、最终分片、重复结束 |
-| 普通正文标签分片 | [前缀暂存](../patches/36-compat-reasoning-prefix.patch)；补齐普通正文状态的跨分片处理 | 标签被拆开时不泄漏、不吞掉正文 |
-| 批请求路由 | [保留 routing_key](../patches/37-compat-request-routing-key.patch) | 切片后请求字段保持一致 |
-| 预热与采样边界 | [DeepGEMM 内存预算](../patches/38-compat-deepgemm-warmup-budget.patch)、[草稿 sentinel](../patches/39-compat-draft-sentinel.patch) | 无可容纳形状时跳过预热；退化分数下 token id 不越界 |
-| V4.1 工具体中的字面量 | [解析状态边界](../patches/41-v41-tool-literal-reasoning.patch) | 流式分片不改变工具体内原始参数；与模型生成正确性分开判定 |
-| 回归覆盖 | [CPU 回归](../patches/40-compat-cpu-regressions.patch)及[迁移核验](../scripts/check-migration.py) | 对照固定源码和行为，不用 CPU 检查代替 CUDA 或真实模型验收 |
+| 推测解码惩罚 | [惩罚计算](../patches/31-compat-verify-penalties.patch)与[已提交 token 状态](../patches/32-compat-committed-penalty-state.patch)；累计已提交输出，在实际 logits 符号上应用重复惩罚 | 加性/乘性组合、跨零、批复用、过滤和合并 |
+| 工具调用收尾 | [完整参数刷新](../patches/33-compat-tool-final-flush.patch)；处理全部工具和最终名称分片，避免重复发出 | 多工具、最终分片、重复结束 |
+| 普通正文标签分片 | [前缀暂存](../patches/34-compat-reasoning-prefix.patch)；补齐普通正文状态的跨分片处理 | 标签被拆开时不泄漏、不吞掉正文 |
+| 批请求路由 | [保留 routing_key](../patches/35-compat-request-routing-key.patch) | 切片后请求字段保持一致 |
+| 预热与采样边界 | [DeepGEMM 内存预算](../patches/36-compat-deepgemm-warmup-budget.patch)、[草稿 sentinel](../patches/37-compat-draft-sentinel.patch) | 无可容纳形状时跳过预热；退化分数下 token id 不越界 |
+| V4.1 工具体中的字面量 | [解析状态边界](../patches/42-v41-tool-literal-reasoning.patch) | 流式分片不改变工具体内原始参数；与模型生成正确性分开判定 |
+| 回归覆盖 | [CPU 回归](../patches/41-compat-cpu-regressions.patch)及[迁移核验](../scripts/check-migration.py) | 对照固定源码和行为，不用 CPU 检查代替 CUDA 或真实模型验收 |
 | 构建与部署工程 | [构建入口](../scripts/build-compat.sh)、[资源监控构建](../scripts/run-build-monitored.py)、[启动入口](../examples/serve-compat-tp4.sh) | 来源可追溯、失败可见、参数显式、API Key 在 dry-run 中隐藏 |
 
 0731 的 33 项决定为 7 项迁移、22 项已有等效实现、4 项不适用；“7 项迁移”是旧补丁决定数，不等同于当前新增补丁文件数。原补丁及作者引用保留在迁移记录中。没有恢复旧版 C4 布局，也没有把 0731 的 DP4、256 并发、block 7 配方直接设为 1017 默认值。

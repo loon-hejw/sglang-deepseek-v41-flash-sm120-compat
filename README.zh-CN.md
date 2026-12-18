@@ -2,7 +2,7 @@
 
 基于 [ormandj 的 V4.1 项目](https://github.com/ormandj/sglang-deepseek-v41-flash-sm120)，保留锁定的 SM120 优化和依赖栈，迁入 [0731 项目](https://github.com/ombori/deepseek-v4-flash-0731-sglang-4x-rtx-pro-6000) 中适用的正确性修复，提供已经完成四卡部署验收的通用启动配方。
 
-本仓库发布源码、配置、验证摘要和 Linux amd64 候选镜像 `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`。**这是候选版，尚未发布稳定版；端到端字面量生成仍不可靠。** 仓库清单摘要为 `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`，详见[发布回执](compat/publication.json)。原版 `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.4.3` 不包含本项目新增的兼容修复。
+本仓库发布源码、配置、验证摘要和 Linux amd64 候选镜像 `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`。**这是候选版，尚未发布稳定版；端到端字面量生成仍不可靠。** 仓库清单摘要为 `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`，当前 `v0.5.1-rc.1` 以源码方式发布，暂未推送公开预构建镜像，请按 [BUILDING.md](BUILDING.md) 本地构建（旧版 `1017` 保留在 `v0.4.4-rc.4` 标签）。原版 `ghcr.io/ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0` 不包含本项目新增的兼容修复。
 
 ## 按用途阅读
 
@@ -30,7 +30,7 @@
 
 ## 修复内容与来源
 
-[迁移清单](compat/migration.json) 对旧项目 33 项补丁逐一给出来源、哈希和处理结果：7 项迁移、22 项已有等效实现、4 项不适用。当前 SGLang 系列共 41 个补丁，包含原有兼容迁移及新增的 V4.1 工具参数字面量保护；FlashInfer、DeepGEMM、Triton 的锁定版本保留。
+[迁移清单](compat/migration.json) 对旧项目 33 项补丁逐一给出来源、哈希和处理结果：7 项迁移、22 项已有等效实现、4 项不适用。当前 SGLang 系列共 42 个补丁（30 项上游 `v0.5.0` SM120/DSPARK 补丁 + 7 项 0731 兼容补丁 + 3 项 1214 DSML/RoPE 回迁 + 回归测试 + V4.1 工具参数字面量 `<think>` 保护），包含原有兼容迁移及新增的 V4.1 工具参数字面量保护；FlashInfer、DeepGEMM、Triton 的锁定版本保留。
 
 - DSPARK/DFLASH 正确应用加性和重复惩罚，并按已提交输出累计 token 历史，覆盖批次复用、过滤与合并。
 - 工具调用结束时补全所有调用的剩余参数，避免重复收尾及最终名称分片造成的参数遗漏。
@@ -51,23 +51,23 @@ GHCR 镜像当前为私有，需要先通过 `docker login ghcr.io` 登录具有
 ```bash
 git clone https://github.com/loon-hejw/sglang-deepseek-v41-flash-sm120-compat.git
 cd sglang-deepseek-v41-flash-sm120-compat
-export IMAGE=ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4
+export IMAGE=local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1
 docker pull --platform linux/amd64 "$IMAGE"
-hf download deepseek-ai/DeepSeek-V4.1-Flash-1017 \
-  --revision 1bae0e1088993b9b82de08f59de5be5a34e42170 \
-  --local-dir /srv/models/DeepSeek-V4.1-Flash-1017
+hf download deepseek-ai/DeepSeek-V4.1-Flash-1214 \
+  --revision main \
+  --local-dir /srv/models/DeepSeek-V4.1-Flash-1214
 
-export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1017
-export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.4.4-rc.4-tp4
+export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1214
+export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.5.1-rc.1-tp4
 export GPU_DEVICES=0,1,2,3
 # 在当前运行环境中设置 API_KEY 可启用鉴权，不要提交真实密钥。
 bash examples/serve-compat-tp4.sh --dry-run
 bash examples/serve-compat-tp4.sh
 ```
 
-如需自行构建 `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`，按[构建说明](BUILDING.md)执行，并将 `IMAGE` 改为该本地镜像。模型权重单独下载，不包含在镜像中。
+如需自行构建 `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`，按[构建说明](BUILDING.md)执行，并将 `IMAGE` 改为该本地镜像。模型权重单独下载，不包含在镜像中。
 
-启动脚本只向容器暴露指定的四张卡，可用四个索引或完整 GPU UUID。模型只读挂载，缓存持久化；容器后台运行、退出后保留，重启策略为 `no`。`--dry-run` 不创建目录或调用 Docker，输出隐藏 API Key。默认宿主端口 `18001`，模型名 `deepseek-v4.1-flash-1017`，通过 OpenAI `/v1/chat/completions` 调用。容器已存在时不会被覆盖；停止后可用 `docker start deepseek-v41-flash-sm120-compat-tp4` 复用原配置启动。
+启动脚本只向容器暴露指定的四张卡，可用四个索引或完整 GPU UUID。模型只读挂载，缓存持久化；容器后台运行、退出后保留，重启策略为 `no`。`--dry-run` 不创建目录或调用 Docker，输出隐藏 API Key。默认宿主端口 `18001`，模型名 `deepseek-v4.1-flash-1214`，通过 OpenAI `/v1/chat/completions` 调用。容器已存在时不会被覆盖；停止后可用 `docker start deepseek-v41-flash-sm120-compat-tp4` 复用原配置启动。
 
 ## 已验证的 TP4 配置
 
@@ -93,11 +93,11 @@ bash examples/serve-compat-tp4.sh
 
 [测试与参数对比总览](TESTING.zh-CN.md)集中记录框架、DSPARK 开关、代码请求四组策略、Attention DP/EP、0731 部署对照，以及已完成和未完成项目；每组结果均关联对应证据与适用边界。
 
-2026-11-03 验证的是独立构建的 `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`，本地 OCI 索引身份为 `sha256:bb27bdd8172e86db037840528b971fa5e2ec8d055236f49a3930d73be4ac58e7`，构建源码为 `b808761fbef06cec27ce7b3afc55c372cefa78c1`。发布时直接复用其 Linux amd64 运行清单、配置及全部 79 个层，逐字节一致，没有重新构建。仓库摘要对应平台清单；本地索引还包含本次未发布的构建证明，因此二者摘要不同。同标签的本地重新构建是另一份产物，不能自动沿用结论。
+2026-11-03 验证的是独立构建的 `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`，本地 OCI 索引身份为 `sha256:bb27bdd8172e86db037840528b971fa5e2ec8d055236f49a3930d73be4ac58e7`，构建源码为 `b808761fbef06cec27ce7b3afc55c372cefa78c1`。发布时直接复用其 Linux amd64 运行清单、配置及全部 79 个层，逐字节一致，没有重新构建。仓库摘要对应平台清单；本地索引还包含本次未发布的构建证明，因此二者摘要不同。同标签的本地重新构建是另一份产物，不能自动沿用结论。
 
 - 镜像内 CPU：1,198 项及 691 个子测试通过，1 项 CUDA 专用 compact-verify 测试跳过。
 - 原生 GPU：实际安装的 Triton Markov combine 与 CUDA Graph replay，8 项通过、0 跳过；这是独立套件，不等于补跑上述跳过项。
-- 同一组四张 RTX PRO 6000 Blackwell 顺序运行三组工作负载。`rc3_on` 使用 `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.3` 并开启 DSPARK；`rc4_on` 和 `rc4_off` 使用 `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`，分别开启和关闭 DSPARK。两版安装包版本清单一致。
+- 同一组四张 RTX PRO 6000 Blackwell 顺序运行三组工作负载。`rc3_on` 使用 `local/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.3` 并开启 DSPARK；`rc4_on` 和 `rc4_off` 使用 `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`，分别开启和关闭 DSPARK。两版安装包版本清单一致。
 
 | 模式 | 主质量集 | 工具字面量专项 |
 | --- | --- | --- |

@@ -14,11 +14,11 @@
 
 | 问题 | 处理与取舍 | 可追溯依据 |
 | --- | --- | --- |
-| 推测解码接受多个 token，惩罚状态不能仍近似按一个推进 | 累计实际已提交输出；覆盖批复用、过滤和合并，按实际 logits 符号应用重复惩罚 | [惩罚](../patches/33-compat-verify-penalties.patch)、[状态](../patches/34-compat-committed-penalty-state.patch) |
-| 最后一个分片可能携带完整名称和参数，多工具不能只补最后一个 | 补齐所有工具收尾，并保证重复调用不重复发出 | [工具收尾](../patches/35-compat-tool-final-flush.patch) |
-| 普通正文中的标签可能被 SSE 分片拆开 | 补齐普通正文状态的前缀暂存，复用当前结束刷新逻辑 | [标签前缀](../patches/36-compat-reasoning-prefix.patch) |
-| 请求切片丢失路由字段 | 保留已有请求的 routing_key，避免引入另一套路由策略 | [请求字段](../patches/37-compat-request-routing-key.patch) |
-| 最小预热形状也可能超过预算；退化分数可能留下非法候选 id | 只选可容纳的受支持形状；保持草稿 token id 在词表内 | [预热](../patches/38-compat-deepgemm-warmup-budget.patch)、[sentinel](../patches/39-compat-draft-sentinel.patch) |
+| 推测解码接受多个 token，惩罚状态不能仍近似按一个推进 | 累计实际已提交输出；覆盖批复用、过滤和合并，按实际 logits 符号应用重复惩罚 | [惩罚](../patches/31-compat-verify-penalties.patch)、[状态](../patches/32-compat-committed-penalty-state.patch) |
+| 最后一个分片可能携带完整名称和参数，多工具不能只补最后一个 | 补齐所有工具收尾，并保证重复调用不重复发出 | [工具收尾](../patches/33-compat-tool-final-flush.patch) |
+| 普通正文中的标签可能被 SSE 分片拆开 | 补齐普通正文状态的前缀暂存，复用当前结束刷新逻辑 | [标签前缀](../patches/34-compat-reasoning-prefix.patch) |
+| 请求切片丢失路由字段 | 保留已有请求的 routing_key，避免引入另一套路由策略 | [请求字段](../patches/35-compat-request-routing-key.patch) |
+| 最小预热形状也可能超过预算；退化分数可能留下非法候选 id | 只选可容纳的受支持形状；保持草稿 token id 在词表内 | [预热](../patches/36-compat-deepgemm-warmup-budget.patch)、[sentinel](../patches/37-compat-draft-sentinel.patch) |
 
 这些修改主要建立正确性边界。回归通过不等于已证明吞吐提升；41 个当前 SGLang 补丁也不能简单等同于 41 个本项目新增优化。
 
@@ -26,7 +26,7 @@
 
 FlashInfer 构建中存在外层安装与内部安装的锁等待风险，因此先安装固定源码声明的编译依赖，再启用 `FLASHINFER_BUILD_NO_PIP=1`。Triton 的目标测试构建选项需要通过实际支持的 `TRITON_APPEND_CMAKE_ARGS` 传给 CMake，而不是仅设置一个未生效的环境变量。大量重复 cubin 日志另作过滤，但保留 `pipefail`，不能把失败隐藏成成功。
 
-镜像源和源码缓存提升受限网络中的可构建性，前提仍是核对基础镜像 manifest/config/层以及源码提交、补丁和结果树。发布时复用已测产物，核对所有 79 个运行层，避免“测试一个镜像、发布另一个重建镜像”。本地索引包含构建证明而发布物只含运行平台清单，摘要不同有明确解释，见[回执](../compat/publication.json)。
+镜像源和源码缓存提升受限网络中的可构建性，前提仍是核对基础镜像 manifest/config/层以及源码提交、补丁和结果树。发布时复用已测产物，核对所有 79 个运行层，避免“测试一个镜像、发布另一个重建镜像”。本地索引包含构建证明而发布物只含运行平台清单，摘要不同有明确解释，见[回执](../compat/validation.json)。
 
 验收分层保留：本地源码体 CPU 279 项；镜像内 CPU 1198 项及 691 个子测试、跳过 1 项 CUDA 专用检查；另有 8 项原生 CUDA 检查。这些数量不能相加成一个统一模型质量得分。完整联网来源校验命令曾因网络失败未完成，另行核验通过的部分有独立记录，也不能把它改写为所有步骤一次通过。
 
@@ -34,7 +34,7 @@ FlashInfer 构建中存在外层安装与内部安装的锁等待风险，因此
 
 用户要求工具参数原样包含 `<think>literal</think>` 时，观察到字面量损坏，某次修改版甚至没有返回工具调用。先沿请求编码、原始 token、推理解析、工具解析和 API 输出逐层检查，而不是看到 HTTP 200 就判定成功。
 
-rc.4 的[解析修复](../patches/41-v41-tool-literal-reasoning.patch)把工具体内字面量与结构性推理标记区分开，并验证不同分片不会改变参数。候选测试中解析器造成的参数损坏为 0，但专项端到端通过率依然很低，因此结论只覆盖解析保真。
+rc.4 的[解析修复](../patches/42-v41-tool-literal-reasoning.patch)把工具体内字面量与结构性推理标记区分开，并验证不同分片不会改变参数。候选测试中解析器造成的参数损坏为 0，但专项端到端通过率依然很低，因此结论只覆盖解析保真。
 
 后续 442 次诊断中，20 条实际输入与官方编码器逐 token 一致。复现失败位置在语法掩码之前，目标模型已偏向错误闭合标记；正确标记仍被允许，去掉工具语法的原生生成也能复现错误。关闭 DSPARK 或使用 low 思考仍不能保证保真。证据不足以支持另一个透明框架补丁，故没有从提示里重建参数来掩盖原始输出。[诊断依据](../compat/validation.json)中的 `literal_generation_diagnosis` 保留计数与数值配置边界。
 

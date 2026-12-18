@@ -1,8 +1,37 @@
 # Compatibility fork changelog
 
+## v0.5.1-rc.1 (candidate; 2026-12-18)
+
+Rebases the compatibility fork onto upstream [ormandj/sglang-deepseek-v41-flash-sm120](https://github.com/ormandj/sglang-deepseek-v41-flash-sm120) `v0.5.0` (SGLang `974831643f`, FlashInfer 0.7.2 + `fi-01`, DeepGEMM `v0.2.3.post2`, Triton 3.8.x + `tr-01`, CUDA 13.0.3 nightly `20261029`), targeting `deepseek-ai/DeepSeek-V4.1-Flash-1214` (and backward-compatible with `1017` weights).
+
+### Changes
+
+- Rebased all 30 upstream `v0.5.0` SM120 / DSPARK patches (including `patches/30-flashinfer-cutlass-moe-workspace.patch` and `EngramConfig(placement='cpu', replication='none')`).
+- Migrated all 7 local 0731 compatibility fixes (`patches/31-37`) and CPU regression suite (`patches/41`) onto `v0.5.0`.
+- Added 3 surgical `DeepSeek-V4.1-Flash-1214` backports:
+  - `patches/38-1214-dsml-keep-whitespace.patch` (upstream PR #53065: preserve leading/trailing indentation in DSML tool string arguments).
+  - `patches/39-1214-dsml-closing-tag-in-arg.patch` (upstream PR #57242: prevent premature tool call truncation when arguments contain literal DSML closing tags).
+  - `patches/40-1214-dspark-rope-lookahead.patch` (upstream PR #53094: DSpark RoPE lookahead fix).
+- Rebased `patches/42-v41-tool-literal-reasoning.patch` from `v0.4.4-rc.4` onto `v0.5.0`'s `DeepSeekV4Detector` with `tool_start_at_line_start = True` so mid-sentence DSML mentions inside `<think>` stay in reasoning while literal `<think>` markers inside tool arguments do not leak.
+- Added `scripts/verify-1214-acceptance.py` covering parallel 3-tool calls (stream/non-stream), DSML whitespace and literal closing-tag boundaries, multi-image vision, prefix caching and 1/4/16 concurrency.
+
+### Validation summary (4x RTX PRO 6000 Blackwell SM120, TP4/EP2)
+
+- Container build & CPU gate: `1,297 passed, 2 skipped (CUDA-only), 1,720 subtests passed`; source identity and dependency gates passed (`effective_tree`: `0bde2a4c690b6e6098b63775f50e26c826eafb43`).
+- DSPARK SPS autotune: 56/56 cells measured (`failed_cells: []`, `fit rms 0.120 ms`, `max residual 0.370 ms`).
+- `scripts/verify-1214-acceptance.py`: 12/12 passed (including 28.8K prefix cache `1.798 s -> 0.162 s`, 99.5% hit).
+- Patch 42 literal `<think>` inside tool arguments: passed both streaming and non-streaming with zero reasoning leak.
+- Thinking decode throughput (512 tokens/req): c=1 `200.6 tok/s` (TTFT `0.132 s`), c=4 `538.7 tok/s` (TTFT `0.221 s`), c=16 `1,308.7 tok/s` (TTFT `0.273 s`).
+- Deep context cold prefill (`185,626` prompt tokens): cold TTFT `8.819 s` (`21,048 tok/s`), warm prefix cache hit `185,600 / 185,626` (99.99%) with warm TTFT `0.414 s`.
+- Note on first cold JIT startup in memory-constrained containers: compiling FlashInfer `fused_moe_120` with `MAX_JOBS=4` peaks ~22 GiB across 4 concurrent `cicc` processes on top of ~189 GiB Engram host tables; use `MAX_JOBS=2` (or >=260 GiB RAM) on first cold compile, after which compiled objects reuse the persistent cache.
+
+## v0.5.0 (stable; 2026-10-30)
+
+Upstream baseline from `ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0`: updates SGLang to `974831643f`, FlashInfer 0.7.2 (`453a7e2450`) with `fi-01`, DeepGEMM `v0.2.3.post2`, Triton 3.8.x with `tr-01`, switches Engram host tables to `--engram-config '{"placement": "cpu", "replication": "none"}'`, and adds `patches/30-flashinfer-cutlass-moe-workspace.patch`.
+
 ## v0.4.4-rc.4 (candidate; 2026-11-03)
 
-The published candidate `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` preserves literal reasoning markers inside V4.1 tool bodies across stream chunks. The observed parser-caused argument changes are resolved in the recorded checks, while model-generated literal errors remain; this is not a stable-release qualification. The [publication receipt](compat/publication.json) identifies source commit `b808761fbef06cec27ce7b3afc55c372cefa78c1` and the unchanged tested Linux amd64 runtime manifest and layers.
+The published candidate `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4` preserves literal reasoning markers inside V4.1 tool bodies across stream chunks. The observed parser-caused argument changes are resolved in the recorded checks, while model-generated literal errors remain; this is not a stable-release qualification. The historical `v0.4.4-rc.4` tag identifies source commit `b808761fbef06cec27ce7b3afc55c372cefa78c1` and the unchanged tested Linux amd64 runtime manifest and layers.
 
 Installed-image CPU checks and a separate native CUDA suite passed within the [recorded scope](compat/validation.json). The repository also provides an opt-in coding request profile and a shared-host TP4 / attention DP1 / EP2 launcher profile. These later client/launcher changes do not rebuild the candidate or change global model-request defaults. Quality and partial performance results, unresolved literal generation and unfinished workloads are documented in [TESTING](TESTING.md).
 

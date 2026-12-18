@@ -1,0 +1,149 @@
+diff --git a/python/sglang/srt/function_call/deepseekv32_detector.py b/python/sglang/srt/function_call/deepseekv32_detector.py
+index 57d3a57..6a6726e 100644
+--- a/python/sglang/srt/function_call/deepseekv32_detector.py
++++ b/python/sglang/srt/function_call/deepseekv32_detector.py
+@@ -75,7 +75,6 @@ class DeepSeekV32Detector(BaseFormatDetector):
+     tool_calls_block_name = "function_calls"
+     invoke_tag_name = "invoke"
+     parameter_tag_name = "parameter"
+-    strip_string_param_value: bool = True
+ 
+     def __init__(self):
+         super().__init__()
+@@ -169,11 +168,8 @@ class DeepSeekV32Detector(BaseFormatDetector):
+             last_match_end = match.end()
+             # Convert value based on type
+             if param_type == "true":  # string type
+-                parameters[param_name] = (
+-                    param_value.strip()
+-                    if self.strip_string_param_value
+-                    else param_value
+-                )
++                # DeepSeek's reference parser preserves string values verbatim.
++                parameters[param_name] = param_value
+             else:
+                 # Try to parse as JSON for other types
+                 try:
+diff --git a/test/registered/unit/function_call/test_deepseekv32_detector.py b/test/registered/unit/function_call/test_deepseekv32_detector.py
+index 927ebbd..74a8744 100644
+--- a/test/registered/unit/function_call/test_deepseekv32_detector.py
++++ b/test/registered/unit/function_call/test_deepseekv32_detector.py
+@@ -1,12 +1,15 @@
+ """Unit tests for DeepSeekV32Detector DSML streaming — no server, no model loading."""
+ 
++import json
+ import unittest
+ from unittest.mock import patch
+ 
+ from sglang.srt.entrypoints.openai.protocol import Function, Tool
++from sglang.srt.function_call.deepseekv4_detector import DeepSeekV4Detector
+ from sglang.srt.function_call.deepseekv32_detector import DeepSeekV32Detector
+ from sglang.srt.function_call.function_call_parser import FunctionCallParser
+ from sglang.test.ci.ci_register import register_cpu_ci
++from sglang.test.test_utils import CustomTestCase
+ 
+ register_cpu_ci(1.0, "base-a-test-cpu")
+ 
+@@ -418,5 +421,52 @@ class TestDeepSeekV32Streaming(unittest.TestCase):
+         self.assertEqual(second.normal_text, " tail")
+ 
+ 
++class TestDeepSeekV32StringArguments(CustomTestCase):
++    """DSML string arguments retain indentation and trailing newlines (#53065)."""
++
++    def setUp(self):
++        self.tools = [
++            Tool(
++                type="function",
++                function=Function(
++                    name="write_file",
++                    parameters={
++                        "type": "object",
++                        "properties": {
++                            "path": {"type": "string"},
++                            "content": {"type": "string"},
++                        },
++                    },
++                ),
++            )
++        ]
++        self.content = "  def f():\n    return 1\n"
++
++    def _output(self, detector):
++        params = "\n".join(
++            (_param("path", "true", "f.py"), _param("content", "true", self.content))
++        )
++        return f"{detector.bot_token}\n{_invoke('write_file', params)}\n{detector.eot_token}"
++
++    def test_string_values_keep_whitespace(self):
++        for detector_cls in (DeepSeekV32Detector, DeepSeekV4Detector):
++            with self.subTest(detector=detector_cls.__name__):
++                output = self._output(detector_cls())
++                calls = detector_cls().detect_and_parse(output, self.tools).calls
++                self.assertEqual(
++                    json.loads(calls[0].parameters),
++                    {"path": "f.py", "content": self.content},
++                )
++
++                detector = detector_cls()
++                arguments = ""
++                for char in output:
++                    result = detector.parse_streaming_increment(char, self.tools)
++                    arguments += "".join(c.parameters or "" for c in result.calls)
++                self.assertEqual(
++                    json.loads(arguments), {"path": "f.py", "content": self.content}
++                )
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/test/registered/unit/function_call/test_deepseekv41_detector.py b/test/registered/unit/function_call/test_deepseekv41_detector.py
+index 6c2a0fa..d95db1a 100644
+--- a/test/registered/unit/function_call/test_deepseekv41_detector.py
++++ b/test/registered/unit/function_call/test_deepseekv41_detector.py
+@@ -258,6 +258,45 @@ class TestDeepSeekV41ParameterGrammar(CustomTestCase):
+         )
+ 
+ 
++class TestDeepSeekV41StringArgumentRoundTrip(CustomTestCase):
++    """V4.1 string arguments retain whitespace through a DSML round trip (#53065)."""
++
++    def setUp(self):
++        self.tools = _tools()
++        self.query = "  def f():\n\treturn 1\n"
++        self.output = _render_assistant(
++            {
++                "role": "assistant",
++                "content": "",
++                "tool_calls": [
++                    {
++                        "type": "function",
++                        "function": {
++                            "name": "lookup",
++                            "arguments": json.dumps({"query": self.query, "limit": 2}),
++                        },
++                    }
++                ],
++            },
++            thinking=False,
++        ).removesuffix(EOS)
++
++    def test_non_streaming_keeps_whitespace(self):
++        calls = DeepSeekV41Detector().detect_and_parse(self.output, self.tools).calls
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(
++            json.loads(calls[0].parameters), {"query": self.query, "limit": 2}
++        )
++
++    def test_streaming_keeps_whitespace(self):
++        detector = DeepSeekV41Detector()
++        arguments = ""
++        for char in self.output:
++            for call in detector.parse_streaming_increment(char, self.tools).calls:
++                arguments += call.parameters or ""
++        self.assertEqual(json.loads(arguments), {"query": self.query, "limit": 2})
++
++
+ if __name__ == "__main__":
+     import unittest
+ 

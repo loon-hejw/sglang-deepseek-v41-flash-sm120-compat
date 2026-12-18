@@ -920,5 +920,65 @@
       "github_pushed": false,
       "image_published": false
     }
+  },
+  "v0_5_1_rc_1_1214": {
+    "recorded_at_utc": "2026-12-18T02:30:00Z",
+    "candidate": "v0.5.1-rc.1",
+    "upstream_baseline": "v0.5.0",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214@main",
+    "sglang_commit": "974831643fd5a4944b506439d4404ae64fe69539",
+    "sglang_effective_tree": "0bde2a4c690b6e6098b63775f50e26c826eafb43",
+    "patch_count": 42,
+    "container_cpu_gate": {
+      "status": "passed",
+      "passed": 1297,
+      "skipped": 2,
+      "subtests_passed": 1720
+    },
+    "gpu_validation": {
+      "hardware": "4x NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB, SM120, PCIe P2P)",
+      "profile": "TP4 / EP2 / DSPARK block=5 / FP8 KV / Engram CPU(replication=none) / HiCache 0.1 / mem_fraction_static=0.85",
+      "sps_autotune": {
+        "cells": 56,
+        "failed_cells": [],
+        "fit_rms_ms": 0.12,
+        "max_residual_ms": 0.37
+      },
+      "verify_1214_acceptance": {
+        "passed": 12,
+        "total": 12,
+        "prefix_cache_28k_cold_ttft_s": 1.798,
+        "prefix_cache_28k_warm_ttft_s": 0.162
+      },
+      "patch42_literal_think_in_tool": {
+        "stream_passed": true,
+        "nonstream_passed": true,
+        "reasoning_leak": 0
+      },
+      "thinking_decode_512_tokens": {
+        "c1": {
+          "per_req_tps": 200.63,
+          "system_tps": 190.26,
+          "ttft_s": 0.132
+        },
+        "c4": {
+          "per_req_tps": 149.68,
+          "system_tps": 538.66,
+          "ttft_s": 0.221
+        },
+        "c16": {
+          "per_req_tps": 89.4,
+          "system_tps": 1308.7,
+          "ttft_s": 0.273
+        }
+      },
+      "deep_context_185k": {
+        "prompt_tokens": 185626,
+        "cold_ttft_s": 8.819,
+        "cold_prefill_tps": 21048.4,
+        "warm_cached_tokens": 185600,
+        "warm_ttft_s": 0.414
+      }
+    }
   }
 }

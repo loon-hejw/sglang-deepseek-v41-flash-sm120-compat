@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/deepseek_v4.py b/python/sglang/srt/models/deepseek_v4.py
-index 6350bfa25c..48b6f39c46 100644
+index 68263b2f20..500cb3e0ee 100644
 --- a/python/sglang/srt/models/deepseek_v4.py
 +++ b/python/sglang/srt/models/deepseek_v4.py
-@@ -3319,6 +3319,27 @@ class DeepseekV4DecoderLayerBase(nn.Module):
+@@ -3514,6 +3514,27 @@ class DeepseekV4DecoderLayerBase(nn.Module):
              and mhc.can_fuse_post(self.hc_cfg)
          )
  
@@ -31,10 +31,10 @@ index 6350bfa25c..48b6f39c46 100644
  def _gather_late_layer_ids(
      input_ids: torch.Tensor, counts: List[int], forward_batch: ForwardBatch
 diff --git a/python/sglang/srt/models/deepseek_v4_boundary.py b/python/sglang/srt/models/deepseek_v4_boundary.py
-index 033e88d8f7..91f308a988 100644
+index fa63e2758e..1fc94ee241 100644
 --- a/python/sglang/srt/models/deepseek_v4_boundary.py
 +++ b/python/sglang/srt/models/deepseek_v4_boundary.py
-@@ -59,6 +59,9 @@ class ReadState(msgspec.Struct):
+@@ -62,6 +62,9 @@ class ReadState(msgspec.Struct):
      call: object = None
      # Decode and target-verify forwards (the mHC split-K slice count may differ).
      decode: bool = False
@@ -44,7 +44,7 @@ index 033e88d8f7..91f308a988 100644
  
  
  class HcUpdate:
-@@ -84,6 +87,8 @@ class HcUpdate:
+@@ -87,6 +90,8 @@ class HcUpdate:
          if not self.layer.boundary_pre_from_prev:
              return self.layer.hc_post(output, state.streams, state.post, state.comb)
          hc = self.layer.attn_hc if self.attention else self.layer.ffn_hc
@@ -53,7 +53,7 @@ index 033e88d8f7..91f308a988 100644
          if self.attention:
              return mhc.run_attn_post(
                  hc,
-@@ -457,6 +462,19 @@ def stages(config, layer_id, *, layer=None):
+@@ -467,6 +472,19 @@ def stages(config, layer_id, *, layer=None):
      )
  
  
@@ -73,7 +73,7 @@ index 033e88d8f7..91f308a988 100644
  class AttentionTransport(ComputeTransport):
      def __init__(self, layer, hidden_states, batch, call, rows):
          if rows.source != rows.compute or rows.source != rows.returned:
-@@ -469,6 +487,8 @@ class AttentionTransport(ComputeTransport):
+@@ -479,6 +497,8 @@ class AttentionTransport(ComputeTransport):
          self.num_rows = hidden_states.shape[0]
          self.rows = rows
          self.input = hidden_states
@@ -82,7 +82,7 @@ index 033e88d8f7..91f308a988 100644
          self.defers_sum = (
              layer.boundary_mhc_fusions
              and layer.boundary_pre_from_prev
-@@ -490,6 +510,12 @@ class AttentionTransport(ComputeTransport):
+@@ -500,6 +520,12 @@ class AttentionTransport(ComputeTransport):
          group = self.rows.decode_group if ctx.use_decode_attn_tp else self.rows.group
          if group is None:
              raise ValueError("attention output owes no declared transport sum")
@@ -95,7 +95,7 @@ index 033e88d8f7..91f308a988 100644
          return UnreducedOutput(output.partial, group=_sum_group(group))
  
  
-@@ -514,6 +540,7 @@ class MoeTransport(MoeRowTransport):
+@@ -524,6 +550,7 @@ class MoeTransport(MoeRowTransport):
              and TokenAxis.ATTN_TP in rows.compute.sharded - rows.source.sharded,
          )
          self.sum_in_return = self.mlp_reduce_scatter and rows.group is not None
@@ -103,7 +103,7 @@ index 033e88d8f7..91f308a988 100644
          self.return_moe_output = self.defers_sum = (
              layer.boundary_mhc_fusions
              and layer.boundary_pre_from_prev
-@@ -526,6 +553,9 @@ class MoeTransport(MoeRowTransport):
+@@ -536,6 +563,9 @@ class MoeTransport(MoeRowTransport):
  
      def prepare_output(self, hidden_states):
          self.input = None
@@ -112,9 +112,9 @@ index 033e88d8f7..91f308a988 100644
 +            _issue_prefill_stats(self.layer, self.batch, attention=False)
          if isinstance(hidden_states, MoEOutput):
              completion = MoeFinalize(hidden_states)
-             return (
-@@ -533,7 +563,7 @@ class MoeTransport(MoeRowTransport):
-                 if self.mlp_reduce_scatter
+             # Without a declared group, only an a2a combine that already summed
+@@ -548,7 +578,7 @@ class MoeTransport(MoeRowTransport):
+                 if self.mlp_reduce_scatter or summed
                  else completion
              )
 -        if self.rows.group is not None and not self.mlp_reduce_scatter:
@@ -123,19 +123,10 @@ index 033e88d8f7..91f308a988 100644
          return hidden_states
  
 diff --git a/python/sglang/srt/models/deepseek_v4_mhc.py b/python/sglang/srt/models/deepseek_v4_mhc.py
-index 965ee296e2..e1dfd50790 100644
+index c8b1df1696..9a8fec6155 100644
 --- a/python/sglang/srt/models/deepseek_v4_mhc.py
 +++ b/python/sglang/srt/models/deepseek_v4_mhc.py
-@@ -37,7 +37,7 @@ from sglang.srt.layers.quantization.mxfp8_input import Mxfp8SwizzledInput
- from sglang.srt.model_executor.forward_batch_info import ForwardBatch
- from sglang.srt.model_executor.runner import compile_in_capture_mode
- from sglang.srt.models.deepseek_v2 import MoEOutput
--from sglang.srt.runtime_context import get_parallel, get_platform
-+from sglang.srt.runtime_context import get_forward, get_parallel, get_platform
- from sglang.srt.utils import is_gfx95_supported, is_hip, is_npu, is_xpu
- 
- _is_gfx95_supported = is_gfx95_supported()
-@@ -231,6 +231,40 @@ def make_boundary(
+@@ -301,6 +301,52 @@ def make_boundary(
  # ---------------------------------------------------------------------------
  
  
@@ -168,19 +159,31 @@ index 965ee296e2..e1dfd50790 100644
 +) -> HcTriplet:
 +    """Fork the stats stream here, right before the sublayer's TP all-reduce, and
 +    issue the triplet on it. The caller joins the stream before the post reads
-+    the triplet."""
++    the triplet.
++
++    The residual is not recorded on the stats stream. The post joins that stream
++    before it reads the residual, and the residual is released only after the
++    post, so any main-stream reuse of its memory is already ordered after the mix
++    GEMM. Recording it would instead hold each freed residual until the GPU
++    caught up with the CPU, which in a prefill forward is most of the layers:
++    an 8K chunk would keep about twenty 320 MiB residuals alive at once."""
 +    fork_stats_stream(stats_stream)
-+    return mix_stats(hc, residual, stats_stream)
++    main_stream = torch.cuda.current_stream()
++    with torch.cuda.stream(stats_stream):
++        coefficients = _mix_stats_impl(hc, residual)
++    for coefficient in coefficients:
++        coefficient.record_stream(main_stream)
++    return coefficients
 +
 +
  def use_stats_stream(cfg: HcConfig, forward_batch: ForwardBatch, x: torch.Tensor):
      if not cfg.pre_from_prev:
          return False
 diff --git a/test/registered/unit/layer_boundary/test_moe_output_reduction.py b/test/registered/unit/layer_boundary/test_moe_output_reduction.py
-index d71cf20a45..83dcf97a00 100644
+index 7357069394..ac5af79876 100644
 --- a/test/registered/unit/layer_boundary/test_moe_output_reduction.py
 +++ b/test/registered/unit/layer_boundary/test_moe_output_reduction.py
-@@ -202,6 +202,7 @@ class TestModelsWithExplicitDpCompletion(CustomTestCase):
+@@ -198,6 +198,7 @@ class TestModelsWithExplicitDpCompletion(CustomTestCase):
                      model = types.SimpleNamespace(
                          dsa_enable_prefill_cp=False,
                          boundary_mhc_fusions=False,
@@ -189,10 +192,10 @@ index d71cf20a45..83dcf97a00 100644
                          mlp=compute,
                      )
 diff --git a/test/registered/unit/models/test_deepseek_v4_boundary.py b/test/registered/unit/models/test_deepseek_v4_boundary.py
-index 94fe68b27e..6060f24a01 100644
+index 1f5a9b28c8..e012ba4ec4 100644
 --- a/test/registered/unit/models/test_deepseek_v4_boundary.py
 +++ b/test/registered/unit/models/test_deepseek_v4_boundary.py
-@@ -132,7 +132,9 @@ class TestAttentionCompletion(unittest.TestCase):
+@@ -133,7 +133,9 @@ class TestAttentionCompletion(unittest.TestCase):
          torch.nn.Module.__init__(attention)
          attention.attn_tp_size = 2
          attention.wo_b = Projection()
@@ -205,10 +208,10 @@ index 94fe68b27e..6060f24a01 100644
              Layout(frozenset()),
 diff --git a/test/registered/unit/models/test_deepseek_v4_mhc_prefill_overlap.py b/test/registered/unit/models/test_deepseek_v4_mhc_prefill_overlap.py
 new file mode 100644
-index 0000000000..0d6f21a69e
+index 0000000000..89b0334d26
 --- /dev/null
 +++ b/test/registered/unit/models/test_deepseek_v4_mhc_prefill_overlap.py
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,351 @@
 +"""DeepSeek-V4.1 mHC: in wide target prefill (4096 to 65536 rows) each sublayer's
 +triplet runs on the stats stream beside that sublayer's TP all-reduce. The boundary
 +transport forks the stream right before the sum it is about to complete (attention
@@ -444,12 +447,11 @@ index 0000000000..0d6f21a69e
 +
 +class TestMhcPrefillStatsOverlap(CustomTestCase):
 +    def _assert_side_stream_lifetimes(self, run):
-+        # The residual is read on the stats stream and the triplet on the main
-+        # stream; each must be recorded there so the caching allocator does not
-+        # reuse its memory early.
-+        self.assertEqual(
-+            run.residual.record_stream.call_args_list, [mock.call(run.side)]
-+        )
++        # The triplet is read on the main stream and must be recorded there. The
++        # residual is not recorded on the stats stream: the post joins that
++        # stream before the residual can be released, and recording it would
++        # hold every layer's residual until the GPU caught up.
++        run.residual.record_stream.assert_not_called()
 +        self.assertEqual(len(run.coefficients), 3)
 +        for coefficient in run.coefficients:
 +            coefficient.record_stream.assert_called_once_with(run.main)
@@ -562,7 +564,7 @@ index 0000000000..0d6f21a69e
 +if __name__ == "__main__":
 +    unittest.main()
 diff --git a/test/registered/unit/models/test_deepseek_v4_pipeline.py b/test/registered/unit/models/test_deepseek_v4_pipeline.py
-index 9ffe2bc7ad..939b04cc95 100644
+index a290972c02..a95190aba7 100644
 --- a/test/registered/unit/models/test_deepseek_v4_pipeline.py
 +++ b/test/registered/unit/models/test_deepseek_v4_pipeline.py
 @@ -38,6 +38,8 @@ class TestPipelineCompletion(unittest.TestCase):

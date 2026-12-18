@@ -1,8 +1,30 @@
-# 1017 测试与参数对比
+# 1214 与 1017 测试及参数对比
 
 [English](TESTING.md) · [项目说明](README.zh-CN.md) · [启动方法](RUN.md) · [工程手册](docs/ENGINEERING.zh-CN.md) · [技术复盘](docs/RETROSPECTIVE.zh-CN.md)
 
-本文汇总截至 2026-11-05 的实验。保留配置为 TP4 / Attention DP1 / EP2，使用 `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`。这是已测方案中选定的部署配置，尚未遍历所有参数，也不代表稳定版验收。发布本记录不改变镜像、服务参数或请求默认值。
+## `v0.5.1-rc.1`（`DeepSeek-V4.1-Flash-1214`）四卡实测验收（2026-12-18）
+
+基于 `ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0`（42 项 SGLang 补丁，`effective_tree`: `0bde2a4c690b6e6098b63775f50e26c826eafb43`），在四张 96 GB NVIDIA RTX PRO 6000 Blackwell（SM120，PCIe P2P，双路 Xeon Platinum 8480+，503 GiB RAM）上以 TP4 / Attention DP1 / EP2、DSPARK block 5、`--engram-config '{"placement": "cpu", "replication": "none"}'`、FP8 KV、`--mem-fraction-static 0.85`、`--hicache-ratio 0.1` 完成端到端验收（机器可读记录见 [compat/validation.json](compat/validation.json) 中 `v0_5_1_rc_1_1214`）：
+
+| 检查项 | `v0.4.4-rc.4`（`1017` 历史基线） | `v0.5.1-rc.1`（`1214`，2026-12-18 实测） |
+| :--- | :--- | :--- |
+| 容器内 CPU 回归门禁 | 1,198 passed, 1 skipped | **1,297 passed, 2 skipped, 1,720 subtests passed** |
+| DSPARK SPS 自动调优（56 格） | `rms 0.147 ms` / `max 0.481 ms`，`failed_cells: []` | **`rms 0.120 ms` / `max 0.370 ms`**，`failed_cells: []` |
+| `scripts/verify-1214-acceptance.py` | 未覆盖 1214 专项 | **12/12 全通过**（并行 3 工具流式/非流式、DSML 4 空格缩进与字面闭合标签、多图视觉 `0.185 s`、28.8K 前缀缓存 `1.798 s -> 0.162 s` 命中 99.5%） |
+| Patch 42 工具参数含字面 `<think>` | 解析器级修复 | **流式与非流式双通过**，`reasoning_content` 零泄漏 |
+| 并发 1 思考解码（512 tok/req） | 中位数 `196.4 tok/s`（TTFT `0.131-0.135 s`） | 单路 **`200.63 tok/s`**（TTFT `0.132 s`） |
+| 并发 4 系统总吞吐 | 中位数 `525.6 tok/s`（TTFT `0.24-0.26 s`） | **`538.66 tok/s`**（单路 `149.68 tok/s`，TTFT `0.221 s`） |
+| 并发 16 系统总吞吐 | 未完成 | **`1,308.70 tok/s`**（单路 `89.40 tok/s`，TTFT `0.273 s`） |
+| 185.6K 深上下文冷预填充（`185,626` tok） | 未实测 | **冷 TTFT `8.819 s`（`21,048.4 tok/s`）**，热命中 `185,600 / 185,626`（99.99%）仅 **`0.414 s`** |
+| 30 分钟连续稳定性观察 | 61/61 健康 200，0 重启 | **61/61 健康 200，0 重启，0 CUDA/NCCL/OOM 日志错误** |
+
+运维提示：空缓存首次冷启动编译 FlashInfer `fused_moe_120` 时，`MAX_JOBS=4` 会拉起 4 个并发 `cicc` 进程峰值占用 ~22 GiB 内存，叠加 ~189 GiB Engram CPU 表容易触及 224 GiB 容器上限；建议首次冷启动设置 `MAX_JOBS=2` 或分配 >=260 GiB 内存，编译产物落盘至 `/root/.cache` 后后续重启可直接复用。
+
+---
+
+## 历史 `v0.4.4-rc.4`（`1017`）实验记录（截至 2026-11-05）
+
+以下内容保留自 `v0.4.4-rc.4`（`1017`，已保留在 `v0.4.4-rc.4` 标签）的历史对照实验，便于追溯演进与参数取舍。
 
 ## 证据与共同条件
 

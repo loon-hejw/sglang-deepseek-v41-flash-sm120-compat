@@ -2,9 +2,7 @@
 
 The [engineering handbook](docs/ENGINEERING.md) ([中文](docs/ENGINEERING.zh-CN.md)) connects source provenance, build stages, deployment and maintenance. The [retrospective](docs/RETROSPECTIVE.md) explains the evidence behind the compatibility and build changes.
 
-This repository publishes source, the TP4 launcher, validation summaries and the Linux amd64 candidate `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`. It has not been promoted to a stable fork release. The current local build target is `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`; a local rebuild is a separate artifact and must be qualified separately.
-
-The published manifest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`, built from source commit `b808761fbef06cec27ce7b3afc55c372cefa78c1`. Publication uploaded the already tested Linux amd64 runtime manifest, configuration and 79 layers unchanged. The enclosing local OCI index also contained a build attestation, which was omitted from publication. No rebuild or stable promotion was performed. The package is currently private; authenticated registry verification passed, but anonymous pull access remains pending. See [compat/validation.json](compat/validation.json) for qualification limits, including unresolved end-to-end literal generation.
+This repository currently publishes source, 42 SGLang patches (+ 1 FlashInfer + 1 Triton), the TP4 launcher, `scripts/verify-1214-acceptance.py` and validation summaries for `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` (rebased on upstream `v0.5.0` for `DeepSeek-V4.1-Flash-1214`). It has not been promoted to a stable fork release, and no public GHCR image is published for `v0.5.1-rc.1` yet; build locally on Linux amd64 using the commands below. The previous `1017` candidate remains tagged at `v0.4.4-rc.4`. See [compat/validation.json](compat/validation.json) for build and four-GPU validation results (`1,297 passed, 2 skipped, 1,720 subtests passed` in the installed container CPU gate).
 
 ## Local build
 

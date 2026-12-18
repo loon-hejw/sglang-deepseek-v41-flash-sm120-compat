@@ -1,8 +1,30 @@
-# 1017 tests and parameter comparisons
+# 1214 & 1017 tests and parameter comparisons
 
 [中文完整说明](TESTING.zh-CN.md) · [README](README.md) · [Run guide](RUN.md) · [Engineering handbook](docs/ENGINEERING.md) · [Retrospective](docs/RETROSPECTIVE.md)
 
-This record covers experiments through 2026-11-05. The retained configuration is TP4 / attention DP1 / EP2 using `ghcr.io/loon-hejw/sglang-deepseek-v41-flash-sm120-compat:v0.4.4-rc.4`. It was selected from tested configurations, not an exhaustive optimum or stable-release qualification. Publishing these records changes no image, service or request defaults.
+## `v0.5.1-rc.1` (`DeepSeek-V4.1-Flash-1214`) validation (2026-12-18)
+
+Rebased on `ormandj/sglang-deepseek-v41-flash-sm120:v0.5.0` (42 SGLang patches, `effective_tree`: `0bde2a4c690b6e6098b63775f50e26c826eafb43`), validated on four 96 GB NVIDIA RTX PRO 6000 Blackwell GPUs (SM120, PCIe P2P, dual Xeon Platinum 8480+, 503 GiB RAM) with TP4 / attention DP1 / EP2, DSPARK block 5, `--engram-config '{"placement": "cpu", "replication": "none"}'`, FP8 KV, `--mem-fraction-static 0.85` and `--hicache-ratio 0.1`. See `v0_5_1_rc_1_1214` in [compat/validation.json](compat/validation.json).
+
+| Check | `v0.4.4-rc.4` (`1017`, historical) | `v0.5.1-rc.1` (`1214`, 2026-12-18) |
+| --- | --- | --- |
+| Container CPU gate | 1,198 passed, 1 skipped | **1,297 passed, 2 skipped, 1,720 subtests passed** |
+| DSPARK SPS autotune (56 cells) | `rms 0.147 ms` / `max 0.481 ms`, `failed_cells: []` | **`rms 0.120 ms` / `max 0.370 ms`**, `failed_cells: []` |
+| `scripts/verify-1214-acceptance.py` | n/a | **12/12 passed** (parallel 3-tool stream/non-stream, DSML whitespace & literal closing tag, multi-image `0.185 s`, 28.8K prefix cache `1.798 s -> 0.162 s` 99.5% hit) |
+| Patch 42 literal `<think>` in tool args | Parser-level fix | **Passed** streaming & non-streaming (`reasoning_content` leak = 0) |
+| Decode c=1 (512 tok/req, thinking=True) | `196.4 tok/s` median (TTFT `0.131-0.135 s`) | **`200.63 tok/s`** per-req (TTFT `0.132 s`) |
+| Decode c=4 aggregate | `525.6 tok/s` median (TTFT `0.24-0.26 s`) | **`538.66 tok/s`** (`149.68 tok/s`/req, TTFT `0.221 s`) |
+| Decode c=16 aggregate | not completed | **`1,308.70 tok/s`** (`89.40 tok/s`/req, TTFT `0.273 s`) |
+| Deep context cold prefill (`185,626` tok) | not measured | **Cold TTFT `8.819 s` (`21,048.4 tok/s`)**, warm hit `185,600 / 185,626` (99.99%) in **`0.414 s`** |
+| 30-minute continuous stability | 61/61 health 200, 0 restarts | **61/61 health 200, 0 restarts, 0 CUDA/NCCL/OOM errors** |
+
+Operational note: during the first empty-cache cold start, compiling FlashInfer `fused_moe_120` with `MAX_JOBS=4` peaks ~22 GiB across four concurrent `cicc` processes on top of ~189 GiB Engram host tables; use `MAX_JOBS=2` or >=260 GiB RAM on the first cold boot so compiled `.so` artifacts persist cleanly into `/root/.cache`.
+
+---
+
+## Historical `v0.4.4-rc.4` (`1017`) experiments (through 2026-11-05)
+
+The sections below preserve the historical 1017 experiments on `v0.4.4-rc.4` (tagged `v0.4.4-rc.4`). Publishing these records changes no image, service or request defaults.
 
 ## Evidence and hardware
 

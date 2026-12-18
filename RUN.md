@@ -2,21 +2,29 @@
 
 For preparation, cache migration, upgrade/rollback and troubleshooting, use the [engineering handbook](docs/ENGINEERING.md) ([中文](docs/ENGINEERING.zh-CN.md)). This page remains the launcher and request-interface reference.
 
-Use `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `main`. Pull the Linux amd64 candidate `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1`, or build `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` as described in [BUILDING.md](BUILDING.md). The published manifest digest is `sha256:0a32f40290db16a139ee2ac38ec4a8641b7310de07b79a249dd1c11d46a48a92`; see [compat/validation.json](compat/validation.json) for known limits. This candidate does not guarantee literal preservation in generated tool arguments.
+Use `deepseek-ai/DeepSeek-V4.1-Flash-1214` at revision `main` (drop-in compatible with `DeepSeek-V4.1-Flash-1017`). Build `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` on Linux amd64 as described in [BUILDING.md](BUILDING.md); see [compat/validation.json](compat/validation.json) for validation scope and known limits.
 
 ## Launch and lifecycle
 
-The GHCR package is currently private. Run `docker login ghcr.io` using an account with package read access before pulling; anonymous pulls are not available yet.
+First build `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` locally (`bash scripts/build-compat.sh`), then launch with the validated TP4 profile:
 
 ```bash
 export MODEL_DIR=/srv/models/DeepSeek-V4.1-Flash-1214
 export CACHE_DIR=/srv/cache/sglang-deepseek-v41-compat-v0.5.1-rc.1-tp4
 export GPU_DEVICES=0,1,2,3
 export IMAGE=local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1
-docker pull --platform linux/amd64 "$IMAGE"
+# On memory-constrained hosts during first cold JIT compile, set MAX_JOBS=2.
 # Supply API_KEY in your environment if authentication is required.
 bash examples/serve-compat-tp4.sh --dry-run
 bash examples/serve-compat-tp4.sh
+```
+
+After `/health` returns `200`, run the 12-case 1214 acceptance verifier:
+
+```bash
+python3 scripts/verify-1214-acceptance.py \
+  --base-url http://127.0.0.1:18001 \
+  --model deepseek-v4.1-flash-1214
 ```
 
 `GPU_DEVICES` selects exactly four distinct indices or full GPU UUIDs through Docker's device request. CUDA sees the selected devices as indices 0–3. The launcher never requests all host GPUs. The dry run needs an existing model directory containing `config.json`, but creates no cache directory and invokes no Docker command. Its printed command masks the API key.
@@ -51,11 +59,12 @@ Restart a stopped container with its saved configuration using `docker start dee
 | `ENABLE_HICACHE` / `HICACHE_RATIO` | `1` / `2`; use `ENABLE_HICACHE=0` to disable the host cache |
 | `HOST_PROFILE` | `dedicated`; `shared` applies the measured 224 GiB / 16 CPU limits and defaults HiCache ratio to `0.1` |
 | `NUMA_MEMORY_NODE` | Required with `HOST_PROFILE=shared`; one memory-node index matching the selected GPU group |
+| `MAX_JOBS` | `4`; lower to `2` during first cold JIT compile in memory-capped containers (~224-260 GiB RAM) to keep concurrent `cicc` peak memory below the cgroup limit |
 | `NCCL_P2P_LEVEL` | `SYS`; requires working peer access on the selected GPUs |
 
 The fixed profile is TP4/EP2 with `moe-a2a-backend=none`. It uses FP8 E4M3 KV, `dsv4` attention, FlashInfer MXFP4 MoE and CUTLASS FP8 GEMM; prefill chunk and token limits are both 8192. Decoder CUDA Graphs cover up to 16 requests. Encoder/decoder SWA bounded replay, HiCache, metrics and cache reporting are enabled.
 
-DSPARK uses block size 5, automatic SPS profiling, compact ragged verification, sub-width tiers, graph-tier alignment and survival EMA 0.15. SPS sampling uses temperature/top_p 1.0. SM120 MXFP8 skinny GEMM, BF16 skinny LM head, WO-A FP8 copy and PCIe-IPC all-reduce are explicit. Engram host tables are sharded per rank, taking about 189 GiB of host memory in total. Compilation is limited to four jobs and caches use persistent TorchInductor, Triton and TileLang paths.
+DSPARK uses block size 5, automatic SPS profiling, compact ragged verification, sub-width tiers, graph-tier alignment and survival EMA 0.15. SPS sampling uses temperature/top_p 1.0. SM120 MXFP8 skinny GEMM, BF16 skinny LM head, WO-A FP8 copy and PCIe-IPC all-reduce are explicit. Engram host tables are configured via `--engram-config '{"placement": "cpu", "replication": "none"}'` (taking about 189 GiB of host memory in total). Compilation defaults to four jobs (`MAX_JOBS=4`; use `MAX_JOBS=2` on first cold compile if container RAM is tight) and caches use persistent TorchInductor, Triton and TileLang paths.
 
 The static memory fraction 0.80 failed to leave a KV pool after loading this model and its draft weights on the qualified four-card host; 0.85 passed. Do not interpret the static fraction as a cap on every CUDA allocation or assume a smaller number is always viable. Plan host memory for Engram, HiCache, runtime and other services; two model replicas duplicate the Engram allocation.
 
@@ -77,7 +86,7 @@ This profile caps container memory at 224 GiB with no swap and sets a 16 CPU quo
 
 The launcher does not reserve GPUs from a cluster scheduler or supervise host memory. Before starting, arrange exclusive GPU ownership, leave room for the OS and other services, and use a site-specific supervisor if needed. The measured deployment required at least 232 GiB available host memory before startup and stopped its test instance below 8 GiB available; those operational guards are not implemented by this standalone launcher.
 
-The [preliminary topology comparison](compat/topology-comparison-20261103.json) used the published `local/sglang-deepseek-v41-flash-sm120-compat:v0.5.1-rc.1` platform manifest without rebuilding. It retained this profile after comparing it with attention DP4 / EP4 and a DP LM head. The experimental configuration needed static memory fraction 0.90; it could not allocate a KV pool at 0.85. Different GPU groups, NUMA nodes and derived scheduler settings also limit causal attribution to DP alone.
+The historical [preliminary topology comparison](compat/topology-comparison-20261103.json) (recorded on the `v0.4.4-rc.4` / `1017` candidate) retained this profile after comparing it with attention DP4 / EP4 and a DP LM head. The experimental configuration needed static memory fraction 0.90; it could not allocate a KV pool at 0.85. Different GPU groups, NUMA nodes and derived scheduler settings also limit causal attribution to DP alone.
 
 All 204 primary quality requests completed: 100/102 passed with the retained profile and 97/102 with the experimental profile. The same small synthetic suite used temperatures 0/1, with `high` thinking for code/reasoning. Thinking-budget exhaustion and literal tool-argument failures remain. The experimental long-context formatting failure contained correct values inside Markdown fences. These observations do not establish general quality differences.
 
